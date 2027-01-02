@@ -1,86 +1,88 @@
-# PaddleOCR-VL WebUI：把扫描件、外文 PDF 变成你能直接用的稿子
+**English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
-一份 PDF 丢进去，它帮你把字认出来、翻成中文，并在一个网页里把「对照原图改错字、多关键词查找、收藏好句好段、导出成稿」全做完——不用在好几个软件之间来回倒腾。
+# PaddleOCR-VL WebUI: Turn scanned and foreign-language PDFs into clean, usable drafts
 
-> 本地识别和本地翻译都在你自己的电脑上跑，书籍、档案、论文不会上传到别人的服务器。
+Drop in a PDF and this tool recognizes the text, translates it, and puts everything you need in one local webpage: comparing against the original page while fixing typos, searching keywords, bookmarking favorite passages, and exporting finished documents—without hopping between five different programs.
+
+> Local recognition and local translation run entirely on your own computer. Your books, archives, and papers are not uploaded to someone else's server.
 >
-> 第三方工具，非 PaddleOCR 官方产品，与百度 / PaddlePaddle 团队无关。
+> An independent third-party tool. Not an official PaddleOCR product, and not affiliated with Baidu or the PaddlePaddle team.
 
-## 适合拿来干什么
+## What it's good for
 
-- **扫描书、老资料、族谱、档案转文字**：逐页识别正文、公式、表格，方便按原图核对。
-- **一边看原图一边改错字**：点一下文字块，左边原图立刻框出对应位置；改完回车保存。
-- **外文资料中英对照**：逐块翻译或一键全文翻译，原文译文并排看；专名、术语可统一用你定的译名。
-- **读外文资料做摘编**：好句好段一键标星，攒在星标清单里，最后直接导成带「原图截图 + 原文 + 译文 + 术语」对照的 PDF。
-- **跨一整本书、甚至整个文件夹查词**：几个关键词一起搜，列出全部命中位置，一键跳到对应段落。
+- **Turning scanned books, archives, genealogy records, and old documents into editable text**: page-by-page recognition of body text, formulas, and tables that stays easy to check against the scan.
+- **Fixing typos while looking at the original page**: click a text block and its position lights up on the page image; edit and press Enter to save.
+- **Reading foreign-language documents side by side**: translate block by block or translate the whole document; keep names and technical terms consistent with your own glossary.
+- **Collecting excerpts and quotes from foreign literature**: star any good paragraph with one click, review them together in the Starred list, and export a side-by-side PDF with page screenshot, source text, translation, and terms.
+- **Searching keywords across a whole book—or a whole folder**: search several keywords at once, see every match, and jump straight to that passage.
 
-## 三步装好打开（Windows 10 / 11，64 位）
+## Install and open in 3 steps (Windows 10 / 11, 64-bit)
 
-1. 到 [Releases](https://github.com/wangzhpei/PaddleOCR-VL-WebUI/releases/latest) 下载 `PaddleOCR-VL-WebUI-Windows-v2.1.44.zip`。
-2. **先完整解压到一个普通文件夹**（比如 `D:\Tools\PaddleOCR`；不要直接在压缩包窗口里双击）。
-3. 双击 **`一键启动.bat`**：
-   - **第一次运行**：自动检测显卡和网络、安装需要的组件与识别模型，约 10–40 分钟。**不用你装 Python，也不用管理员权限**，等窗口跑完会自动打开浏览器。
-   - **以后每次用**：双击同一个 `一键启动.bat`，直接启动并打开网页 <http://127.0.0.1:7860>。
+1. Go to [Releases](https://github.com/wangzhpei/PaddleOCR-VL-WebUI/releases/latest) and download `PaddleOCR-VL-WebUI-Windows-v2.1.44.zip`.
+2. **Extract the whole zip into a regular folder first** (for example `D:\Tools\PaddleOCR`—don't double-click files inside the zip window).
+3. Double-click **`一键启动.bat`** (One-click Start):
+   - **First run**: it automatically detects your GPU and network and installs all dependencies and recognition models (about 10–40 minutes). **You do not need to install Python or run as Administrator.** Just keep the window open; the browser opens by itself when it finishes.
+   - **Every time after that**: double-click the same `一键启动.bat` and it opens <http://127.0.0.1:7860> right away.
 
-**你只需准备**
-- Windows 10 或 11（64 位），硬盘留出约 **15 GB** 空闲空间。
-- **有 NVIDIA 显卡最顺**（显存 8 GB 以上体验最好，4 GB 也能跑）。**没有 N 卡也能用**——识别走「在线 · PaddleOCR-VL-1.8」，填入百度 Access Token 即可（见下面「没有 N 卡怎么办」）。
+**What you need**
+- Windows 10 or 11 (64-bit) and about **15 GB** of free disk space.
+- **An NVIDIA GPU is best** (8 GB+ VRAM recommended; 4 GB also works). **No NVIDIA GPU? No problem**—switch recognition to online PaddleOCR-VL-1.8 and enter a Baidu Access Token (see FAQ below).
 
-## 打开之后：你想做的事在哪点
+## Everyday tasks: where to click
 
-网页顶部有「使用帮助」「多关键词检索」「校对中心」「图片汇集」「★ 查看星标」「下载」；主区域上方可切换「解析结果 / Markdown / 全文翻译」。看不懂时点右上角「使用帮助」。
+The top bar has buttons for Help, Multi-keyword search, Review center, Image gallery, ★ Starred list, and Download. Above the main area you can switch between the **Parsed result / Markdown / Full translation** tabs.
 
-| 你想做什么 | 怎么操作 |
+| What you want to do | How to do it |
 | --- | --- |
-| 导入文件 | 把 PDF / 图片拖进左侧列表，自动排队识别，显示实时进度 |
-| 改识别错的字 | 在「解析结果」点文字块，原图上同步标出位置；修改后保存即可 |
-| 集中过一遍可疑的地方 | 点「校对中心」逐条检查；点「**定位**」会跳到原文那一块并亮蓝框 10 秒 |
-| 看全文翻译 | 切到「全文翻译」，原文和译文并排显示；这里只做星标和核实翻译，界面更干净 |
-| 收藏好句好段 | 点段落上的「☆ 星标」，**被加星的内容整块会变成金黄色**，一眼就能看见 |
-| 整理星标 | 点「★ 查看星标」：可按「最新添加在前（时间降序）」「按页码顺序排列」「按添加日期排列（早→晚）」排序；左上角可切「当前文件」或某个文件夹一次看多份书 |
-| 取消 / 找回星标 | 点「★ 取消星标」取消；误取消了在列表里点「☆ 恢复星标」（回收站里也能找回） |
-| 核对译文 | 看懂了、确认译文准确，点「核实翻译」，左侧会出现绿色「已核实翻译」提示。原文「检查」与译文「核实翻译」分开记，互不影响 |
-| 一次查好几个词 | 点「多关键词检索」，范围可选「当前文件」或某个文件夹；结果里点「定位」同样直达那一块并亮蓝框 10 秒 |
-| 单独挑书里的插图 | 打开「图片汇集」筛出需要的图，导出插图 PDF |
-| 导出成品 | 点右上角「下载」导出 Word、Markdown、Markdown+图片包、JSON 等；星标和检索结果还能单独导出四栏对照 PDF（原文截图 + 识别文字 + 翻译 + 术语） |
+| Import files | Drag PDFs or images into the left file list; they are recognized in a queue with live progress |
+| Fix misrecognized text | Click a text block on the **Parsed result** tab; its position is highlighted on the page image. Edit and save |
+| Focus on suspicious passages | Open **Review center** and go through flagged items one by one. Click **Locate** to jump straight to that block on the original page, with a blue outline for 10 seconds |
+| Read the full translation | Switch to **Full translation**: source and translation sit side by side. Only star and verify-translation controls are shown here, keeping it clean |
+| Bookmark good sentences | Click **☆ Star** on a paragraph. **Starred paragraphs are highlighted in bright golden yellow** across the whole block |
+| Organize bookmarks | Open **★ Starred list**: sort by newest first, page order, or oldest-added first. Use the top-left dropdown to view bookmarks from the current file or from an entire folder of books |
+| Remove or restore a star | Click **Cancel star** to unstar; if you change your mind, click **Restore star** (there is also a trash bin inside the Starred list) |
+| Confirm a translation | Once a translation looks right, click **Verify translation**—a green "Verified translation" badge appears on the left. Original-text checking and translation verification are tracked separately |
+| Search several keywords at once | Click **Multi-keyword search**. Choose scope: current file or a whole folder. Results also have **Locate** to jump to the exact block |
+| Pick out illustrations | Open **Image gallery** to filter and export selected illustrations as a PDF |
+| Export finished work | Click **Download** (top right) for Word, Markdown, Markdown with images, JSON, etc. Starred items and search results can also be exported as a formatted side-by-side PDF (page screenshot + source text + translation + terms) |
 
-## 几个用起来顺心的细节
+## Little touches that save you time
 
-- **定位找的是「那一块内容」，不只是「那一页」**：页再长也会滚到那一段、蓝框亮 10 秒。
-- **全文翻译页操作不跳页**：点星标、核实翻译或段尾小标，页面停在原地不动，不会突然往上/下跑。
-- **译文只翻一次、处处复用**：手动点译、全文翻译、导出前自动补译共用同一份译文缓存，不重复花在线额度。
-- **想一次看很多份文件的星标或搜索结果**：星标清单和多关键词检索的范围下拉都能选文件夹。
-- **以后出新版怎么升级**：双击文件夹里的 `update.bat`，只替换程序代码，你的文件、识别结果、星标、术语库和设置全部保留。
+- **"Locate" finds the exact block, not just the page**: even on a dense page it scrolls to the paragraph and outlines it in blue for 10 seconds.
+- **Clicking in Full translation never jumps your place**: starring or verifying translation stays right where you are reading.
+- **Each block is translated only once**: manual translation, full-document translation, and auto-translate-before-export all share the same cached translation—no double-charging on online quotas.
+- **View several books at once**: both the Starred list and Multi-keyword search let you pick a folder in the scope dropdown.
+- **Easy upgrades later**: when a new version comes out, double-click `update.bat`. Only program files are replaced—your imported files, results, stars, glossaries, and settings are kept.
 
-## 常见问题
+## FAQ
 
-**下载依赖很慢、或下载到一半断了？**
-先重跑一次 `一键启动.bat`（已经装好的会自动跳过）。如果一直卡在同一个下载源，可以在文件夹里按住 Shift 右键空白处 →「在此处打开 PowerShell / 终端」，运行 `cmd /c "install.bat cn"` 强制走国内源。若某个镜像本身慢，也可删掉文件夹里的 `net.env` 再运行，让它重新测源。
+**Dependency download is slow or drops halfway?**
+Run `一键启动.bat` again first (completed steps are skipped). If it keeps stalling on the same mirror, Shift-right-click empty space in the folder → open PowerShell/Terminal there and run `cmd /c "install.bat intl"` (overseas) or `cmd /c "install.bat cn"` (mainland China) to pick sources for that region. You can also delete `net.env` in the folder and rerun to re-test sources.
 
-**没有 N 卡 / 是 AMD 显卡，怎么用？**
-照样能用：右上角「设置」里识别引擎选「**在线 · PaddleOCR-VL-1.8**」，填入 PaddleOCR Access Token（设置面板里有申请链接，百度 AI Studio 免费获取，每个模型每天 20000 页额度）。翻译可填自己的百度 / DeepL / Google / OpenAI 兼容 Key。本地 N 卡识别只认 N 卡，机器没有 N 卡时点本地识别会直接说明并停下，不会硬磨。
+**No NVIDIA GPU, or an AMD GPU?**
+You can still use everything: in **Settings** (top right), set the recognition engine to **Online · PaddleOCR-VL-1.8** and enter a PaddleOCR Access Token (free from Baidu AI Studio; the Settings panel includes the link). Each model includes 20,000 pages per day free. Add your own Baidu / DeepL / Google / OpenAI-compatible key for translation. Local GPU recognition only runs on NVIDIA cards—on a machine without one, the program tells you clearly and stops instead of struggling on CPU.
 
-**提示显存不足（CUDA out of memory）？**
-先关掉占显存的软件；在「设置」里把最大像素调小一点，或关闭表格、印章等可选识别项。
+**Out of memory (CUDA out of memory)?**
+Close other GPU-heavy apps first. In Settings, lower max image pixels, or turn off optional table/seal recognition.
 
-**杀毒软件拦截？**
-软件里带了本地运行和本地翻译组件，部分杀毒软件会误报。把整个解压文件夹加入白名单后再双击 `一键启动.bat`。
+**Antivirus warning?**
+The package bundles a local runtime and a local translation engine, which some antivirus tools flag. Add the entire extracted folder to your antivirus allowlist, then double-click `一键启动.bat` again.
 
-**数据存在哪？怎么备份或彻底卸载？**
-你导入的文件、识别结果、星标、术语库和设置全在这个文件夹里（如 `webui\uploads`、`webui\results`），都在本机。备份就是把整个文件夹拷走。卸载：关掉运行窗口后运行 `uninstall.bat`，或直接删掉整个文件夹——不写注册表、不留后台服务。
+**Where is my data, and how do I back up or uninstall?**
+Everything you import and create stays inside this folder (such as `webui\uploads` and `webui\results`) on your own computer. To back up, copy the whole folder. To uninstall, close the running window and run `uninstall.bat` (or just delete the folder). It writes nothing to the registry and installs no background service.
 
-更细的说明可查看安装包里的 `使用说明.txt`。
+For more details, see `使用说明.txt` (Chinese user guide) inside the package.
 
 ---
 
-## 开源与致谢
+## License & credits
 
-- 代码以 [MIT License](LICENSE) 开源，底层识别基于 [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)。
-- 本工具为第三方封装，非 PaddleOCR 官方产品。识别和翻译效果会受扫描清晰度、原文排版影响，重要内容请以原图为准自行核对。
+- Source code is released under the [MIT License](LICENSE); recognition is powered by [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR).
+- This is an independent third-party wrapper, not an official PaddleOCR product. Recognition and translation quality depend on scan quality and original layout—please verify important content against the original image.
 
-如果这个工具帮你省了事，欢迎请作者喝杯咖啡（完全自愿）：
+If this tool saves you time, you are welcome to buy the author a coffee (completely optional):
 
 <table align="center"><tr>
-<td align="center"><b>微信</b><br><img src="docs/Wechat.jpg" width="220"></td>
-<td align="center"><b>支付宝</b><br><img src="docs/Alipay.jpg" width="220"></td>
+<td align="center"><b>WeChat Pay</b><br><img src="docs/Wechat.jpg" width="220"></td>
+<td align="center"><b>Alipay</b><br><img src="docs/Alipay.jpg" width="220"></td>
 </tr></table>
