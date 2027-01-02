@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 模型权重（首次运行会自动下载到 models/）
+models/
+
+# 运行时数据：上传的原件与解析结果（含私人资料，勿提交）
+webui/uploads/
+webui/results/
+
+# 本地翻译模型自带的运行时（llama-server 二进制，约 76 MB）
+webui/llama/
+webui/hymt_server.log
+
+# 日志与本地配置
+webui/run.log
+webui/server.log
+webui/settings.json
+webui/terms.json
+install-paddle.log
+install-paddleocr.log
+
+# 旧 CLI 流程的输入与产物
+input/
+output/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+net.env
+webui/glossary.json
+
+# 包内自带的 Python 运行时（约 34 MB，随 release 附件发，不进仓库）
+_py311/
+
+# 安装器写下的显卡/驱动诊断（含本机信息，勿提交）
+_install_report.txt
+

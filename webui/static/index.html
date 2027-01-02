@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaddleOCR-VL 本地解析工作台</title>
+<link rel="stylesheet" href="/static/style.css?v=20270110h4">
+<style>html.i18n-wait body{visibility:hidden}</style>
+<script>document.documentElement.classList.add('i18n-wait');</script>
+<script src="/static/i18n.js?v=20270110h4"></script>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <button class="icon-btn menu-icon" id="btnMenu" title="收起 / 展开侧栏">☰</button>
+    <span class="logo-mark">∷</span><span class="brand-name">飞桨</span><span class="brand-sub">PaddleOCR</span>
+  </div>
+  <a class="gh-link" href="https://github.com/wangzhpei/PaddleOCR-VL-WebUI" target="_blank" rel="noopener" title="项目开源地址：github.com/wangzhpei/PaddleOCR-VL-WebUI">
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A7.995 7.995 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+    <span>GitHub</span>
+  </a>
+  <div class="top-center">
+    <span class="dot-ok"></span>
+    <span id="topFileName">未选择文件</span>
+    <button class="power-btn" id="btnPower" title="退出所有正在运行的东西：解析队列、识别模型（显存）、本地翻译、局域网共享；停住以后界面会变灰，点「重新启动飞桨」再回来">■ 停止飞桨</button>
+  </div>
+  <div class="lang-switch" id="langSwitch" title="界面语言 / UI language / 介面語言">
+    <span class="lang-ico" aria-hidden="true">🌐</span>
+    <button type="button" data-lang="en" aria-pressed="true">EN</button>
+    <button type="button" data-lang="zh">简</button>
+    <button type="button" data-lang="zh-TW">繁</button>
+  </div>
+  <button class="queue-btn layout-reset-btn" id="btnLayoutReset" title="重置版面：原图与解析结果各占一半；开着全文翻译时三栏各占三分之一；顺手把左侧文件列表展开">⇔ 重置版面</button>
+  <div class="top-right">
+    <button class="queue-btn donate-btn" id="btnDonate" title="请我喝咖啡：支付宝扫码打赏，金额随意，不打赏也完全不影响使用">☕ 请我喝咖啡</button>
+    <div class="eng-seg" id="topEngine" title="识别引擎：点一下直接切换，不用进设置">
+      <button type="button" data-eng="local">本地</button>
+      <button type="button" data-eng="online">在线</button>
+    </div>
+    <button class="queue-btn" id="btnQueue" title="任务队列">⧗ 队列<span class="qbadge" id="queueBadge" hidden>0</span></button>
+    <span class="gpu-badge" id="gpuBadge">检测中…</span>
+    <button class="queue-btn" id="btnHelp" title="使用帮助：怎么放文件、怎么改字、怎么翻译、怎么导出">使用帮助</button>
+    <button class="queue-btn" id="btnSettings" title="系统设置（面板从右侧弹出）">⚙ 设置</button>
+    <span class="avatar" id="btnAbout" title="本机部署信息：版本、安装路径、显存、缓存位置">本机</span>
+  </div>
+</header>
+
+<div class="workspace">
+
+  <!-- left sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <button class="side-btn primary" id="btnNew">＋ 新建解析</button>
+    <div class="side-tabs">
+      <span class="side-tab active" data-view="recent">最近上传<b id="cntRecent">0</b></span>
+      <span class="side-tab" data-view="data">我的数据<b id="cntData">0</b></span>
+    </div>
+    <div class="side-search"><input id="fileSearch" type="search" placeholder="搜索文件…" autocomplete="off"></div>
+    <div class="side-folder-bar">
+      <button class="mini-btn" id="btnNewFolder" title="新建文件夹，用于给文件归类">＋ 文件夹</button>
+    </div>
+    <div class="dropup-zone" id="dropUp" data-dropup="1" hidden>松开鼠标 ＝ 移到上一层（未分类）</div>
+    <div class="file-list" id="fileList"></div>
+    <div class="fold-strip" id="foldStrip"></div>
+    <div class="side-foot" id="sideFoot">共 0 个文件</div>
+    <input type="file" id="fileInput" multiple accept=".png,.jpg,.jpeg,.bmp,.webp,.tif,.tiff,.pdf" hidden>
+  </aside>
+
+  <!-- center: original image -->
+  <main class="viewer">
+    <div class="viewer-head">
+      <div class="chips" id="chips" hidden></div>
+      <span class="zoom-ctl" title="原图放大缩小：点 −／＋ 也行，Ctrl+滚轮也行">
+        <button class="mini-btn" id="btnZoomOut" title="缩小">−</button>
+        <span class="zoom-pct" id="zoomLabel">100%</span>
+        <button class="mini-btn" id="btnZoomIn" title="放大">＋</button>
+        <button class="mini-btn zoom-fit" id="btnResetZoom" title="回到 100%">⤢</button>
+      </span>
+      <span class="tab-status vh-status" id="tabStatus" title=""></span>
+      <div class="vh-right">
+        <button class="mini-btn" id="btnThumbs" title="页面缩略图">缩略图</button>
+        <label class="switch" title="左边原图按页连排、滚轮一路往下翻；和右边结果那个开关互不影响"><input type="checkbox" id="chkScroll" checked><span>连续滚动</span></label>
+        <label class="switch"><input type="checkbox" id="chkBoxes" checked><span>显示版面框</span></label>
+        <button class="mini-btn rot-btn" id="btnPageRot" title="点一下顺时针转 90°（连点 90→180→270→0）；右键回正；角度按页记住">⟳ 旋转当前页</button>
+        <button class="mini-btn" id="btnFit">适配</button>
+        <button class="mini-btn" id="btnReveal" title="在文件夹中显示">⧉</button>
+      </div>
+    </div>
+
+    <div class="viewer-body">
+      <div class="thumbs" id="thumbs" hidden>
+        <div class="th-head"><span>页面</span><button class="icon-btn" id="btnThClose" title="收起缩略图">✕</button></div>
+        <div class="th-list" id="thList"></div>
+      </div>
+      <div class="viewer-scroll" id="viewerScroll">
+        <div class="page-wrap" id="pageWrap" style="display:none">
+          <img id="pageImg" alt="原图预览">
+          <div class="box-layer" id="boxLayer"></div>
+        </div>
+        <div class="page-strip" id="pageStrip" hidden></div>
+        <div class="viewer-empty" id="viewerEmpty">
+          <div class="empty-icon">▤</div>
+          <p>上传图片或 PDF，开始解析</p>
+          <small>支持拖拽文件到窗口任意位置，也支持 Ctrl+V 粘贴图片</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="pager">
+      <button class="mini-btn" id="btnFirst" title="首页">«</button>
+      <button class="mini-btn" id="btnPrev" title="上一页">‹</button>
+      <span class="pager-num"><input id="pageInput" type="text" inputmode="numeric" value="1"><span id="pageTotal">/ 1</span></span>
+      <button class="mini-btn" id="btnNext" title="下一页">›</button>
+      <button class="mini-btn" id="btnLast" title="末页">»</button>
+      <span class="pager-sep"></span>
+    </div>
+  </main>
+
+  <!-- 原图 / 结果 之间那根可以拖的隔条（三栏对照时也用它调原图宽度） -->
+  <div class="pane-grip ws-grip" id="wsGrip" title="按住左右拖动可调宽度；双击复位（每栏至少留 20%）"></div>
+
+  <!-- right: result -->
+  <section class="result-pane">
+    <div class="result-toolbar">
+      <div class="rt-left">
+        <button class="ghost-btn kw-main" id="btnKwSearch" title="多关键词检索：范围可选「当前文件」或某个文件夹（＝原来的文件夹检索），几个词任一命中就列出来，逐条看过、译完后导出 PDF"><svg class="kw-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path></svg>多关键词检索</button>
+        <button class="ghost-btn big-btn c-review" id="btnReview" title="全书待确认清单，逐条校对"><svg class="bt-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11.4l2.6 2.6 5.6-5.9"></path><path d="M20.5 12.4v6.1a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2h9.6"></path></svg>校对中心</button>
+        <button class="ghost-btn big-btn c-tools" id="btnTools" title="术语库 / 批量清理 / 噪声治理 / 改动留痕 / 表格校对"><svg class="bt-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9l-3.8 3.8z"></path></svg>校对工具</button>
+        <button class="ghost-btn big-btn c-gallery" id="btnGallery" title="全书图片汇集，可筛选并导出 PDF"><svg class="bt-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"></rect><circle cx="9" cy="10.2" r="1.5"></circle><path d="M4.5 16.5l4.4-4 3.2 2.8 3-2.6 4.4 3.8"></path></svg>图片汇集</button>
+        <button class="ghost-btn big-btn c-star starbar-btn" id="btnStarList" title="查看全书星标清单：逐条核对 原文 / 译文 / 术语 / 页码，补齐译文后在窗口里或「下载」里导出 PDF">★ 查看星标</button>
+        <button class="ghost-btn big-btn c-term" id="btnTermPending" title="待确认术语：把翻译里冒出来、术语库还没收录的术语和专名列出来，点中文就改，回车＝入库；不要的点「排除」，以后不再出现"><svg class="bt-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h7M7.5 4v2.5c0 3.6-1.6 6.3-3.5 7.5"></path><path d="M4.6 9.6c1.2 2.4 2.8 3.9 4.9 4.7"></path><path d="M13.5 19.5l4-10 4 10"></path><path d="M15.1 15.6h4.8"></path></svg>待确认术语 <b class="term-n" id="termPendingN">0</b></button>        <select id="modelSelect" title="解析模型">
+          <option value="v1.8">PaddleOCR-VL 0.9B · v1.8</option>
+        </select>
+      </div>
+      <div class="search-hits" id="searchHits" hidden></div>
+      <div class="search-hits search-hist" id="searchHist" hidden></div>
+    </div>
+
+    <div class="result-tabs">
+      <div class="tabs-inner">
+      <label class="switch tabs-switch" data-tip="打开：点到已经译过的段落就自动弹出译文窗；关闭：只有点段落里的「翻译」才弹。"><input type="checkbox" id="chkAutoTrWin" checked>翻译弹窗
+      </label>
+      <span class="res-zoom" title="解析结果放大缩小（按钮或 Ctrl+滚轮，和左边原图一个手感）">
+        <button class="mini-btn rz-btn" id="btnResZoomOut" title="缩小（Ctrl+滚轮）">−</button>
+        <span class="rz-label" id="resZoomLabel">100%</span>
+        <button class="mini-btn rz-btn" id="btnResZoomIn" title="放大（Ctrl+滚轮）">＋</button>
+        <button class="mini-btn rz-btn" id="btnResZoomFit" title="回到 100%">⤢</button>
+      </span>
+      <span class="lockbar-actions tabs-actions">
+        <button class="dl-text-btn" id="btnDownload2" title="下载 / 导出：Markdown、Word、JSON、ZIP 等">下载</button>
+      </span>
+      <button class="rt-undo" id="btnUndo2" title="撤销上一步（Ctrl+Z），最多可回退 100 步" hidden>↶ 撤销</button>
+      </div>
+    </div>
+    <div class="result-lockbar" id="lockBar">
+      <span class="lockbar-tabs">
+        <span class="tab active" data-tab="render">解析结果</span>
+        <span class="tab" data-tab="md">Markdown</span>
+        <span class="tab tab-tri" data-tab="tri" title="三栏对照：原材料 / 解析结果 / 全文翻译。滚到哪一页就只翻那一页（停 1 秒才开始），不会一打开就翻整本">全文翻译</span>
+        <button class="rt-lock" id="btnEditLock" hidden title="结果区可编辑：双击块内容即可改字。改完点这里切回「已锁定」">可编辑</button>
+      </span>
+      <span class="lockbar-mid">
+        <!-- 跨页修正模式：点「跨页待定」才出现，顶替掉「重新解析此页」「合段」的位置 -->
+        <span class="xl-nav" id="xlNav" hidden>
+          <button class="undo-text-btn xl-nav-btn" id="btnXlPrev" data-tip="回到上一处还没定接不接的跨页（到头会绕到最后一处）">← 上一个</button>
+          <span class="xl-nav-pos" id="xlNavPos"></span>
+          <button class="undo-text-btn xl-nav-btn xl-nav-next" id="btnXlNext" data-tip="这一处定了（接上／不是一段）就点这个看下一处">下一个 →</button>
+          <button class="undo-text-btn xl-nav-exit" id="btnXlExit" data-tip="退出跨页修正，回到正常翻页；「重新解析此页」「合段」会回到原位">退出跨页修正</button>
+        </span>
+        <button class="undo-text-btn md-raw-btn on" id="btnMdRaw" hidden title="Markdown 默认把页眉、页脚、页码、书帖签名这类噪声剔掉，只看正文（✓）；点一下切回原样（✕）">噪声</button>
+        <button class="undo-text-btn" id="btnUndo" title="撤回上一步（Ctrl+Z）">撤回</button>
+        <button class="undo-text-btn" id="btnRedo" title="重做（Ctrl+Shift+Z）">重做</button>
+        <button class="undo-text-btn repage-btn" id="btnRepage" title="重新解析此页：只重跑当前这一页，不重跑整本">重新解析此页</button>
+        <button class="undo-text-btn merge-btn" id="btnMerge" data-tip="把被页面切开的同一段相邻块并成一块（可只合当前页，也可整本一起合）；合错了点那块「拆回」还原">合段</button>
+      </span>
+
+    </div>
+    <!-- 星标还没翻译的提醒条：只在有未译星标时出现，点开就把这些内容全列出来 -->
+    <div class="needbar" id="needBar" hidden>
+      <span class="needbar-star">★</span>
+      <span class="needbar-txt">有 <b id="needN">0</b> 条星标还没翻译</span>
+      <span class="needbar-btns">
+        <button class="needbar-btn" id="needBarList">全部列出来</button>
+      </span>
+    </div>
+
+    <div class="result-split" id="resultSplit">
+    <div class="result-scroll" id="resultScroll">
+      <div class="run-card" id="runCard" hidden>
+        <div class="run-top">
+          <span id="runTitle">正在解析</span>
+          <span id="runPct">0%</span>
+        </div>
+        <div class="run-bar"><i id="runBar"></i></div>
+        <div class="run-sub">
+          <span id="runStage">准备中…</span>
+          <button class="mini-btn danger" id="btnStop">停止</button>
+        </div>
+      </div>
+      <div class="result-doc" id="resultDoc" hidden></div>
+      <div class="result-doc md-book" id="mdBook" hidden></div>
+      <div class="result-doc tri-book" id="triBook" hidden></div>
+      <pre class="code-view" id="codeView" hidden></pre>
+      <div class="result-empty" id="resultEmpty">
+        <div class="empty-icon">✦</div>
+        <p>解析结果会显示在这里</p>
+        <small>点击右侧文本块可定位到左侧原图对应区域</small>
+      </div>
+    </div>
+
+    <!-- 三栏对照时「解析结果 / 全文翻译」中间那根可以拖的隔条 -->
+    <div class="pane-grip tri-grip" id="triGrip" hidden title="按住左右拖动可调宽度；双击复位（每栏至少留 20%）"></div>
+
+    <!-- 全文翻译：和解析结果并列的第二栏 -->
+    <div class="tri-pane" id="trPane" hidden>
+      <div class="tri-head">
+        <span class="tri-title">全文翻译</span>
+        <span class="tri-stat" id="trStat">—</span>
+        <span class="tri-acts">
+          <span class="zoom-ctl" title="译文放大缩小：点 −／＋ 也行，Ctrl+滚轮也行">
+            <button class="mini-btn" id="btnTrZoomOut" title="缩小">−</button>
+            <span class="zoom-pct" id="trZoomLabel">100%</span>
+            <button class="mini-btn" id="btnTrZoomIn" title="放大">＋</button>
+          </span>
+          <button class="mini-btn" id="btnTrAll" title="整本一次性译完：会按段消耗翻译额度 / 显卡时间，厚书要很久。平时只要滚动就会自动按页翻，不用点它">强制全文翻译</button>
+          <button class="mini-btn danger" id="btnTrStop" hidden>停止</button>
+        </span>
+      </div>
+      <div class="tri-scroll" id="trScroll">
+        <div class="result-doc tri-book" id="trBook"></div>
+      </div>
+    </div>
+    </div>
+
+    <div class="result-foot">
+      <span class="foot-info" id="footInfo">就绪</span>
+      <button class="mini-btn" id="btnCopyFoot">复制</button>
+    </div>
+  </section>
+</div>
+
+<!-- settings drawer -->
+<div class="drawer-mask" id="drawerMask" hidden></div>
+<aside class="drawer" id="drawer" hidden>
+  <div class="drawer-grip" id="drawerGrip" title="按住左右拖动可调宽面板；双击复位"></div>
+  <div class="drawer-head"><b>系统设置</b><span class="drawer-ver" id="appVersion" title="PaddleOCR-VL WebUI 版本号">v—</span><button class="icon-btn" id="btnCloseDrawer">✕</button></div>
+  <div class="drawer-body">
+    <div class="set-group">
+      <div class="set-title">识别引擎 <i id="engGroupNote">本地显卡 / PaddleOCR 在线，顶栏也能直接切</i></div>
+      <label class="set-row"><span>用哪个跑识别</span>
+        <select id="setEngine">
+          <option value="local|v1.8|PaddleOCR-VL-1.8" id="engOptLocal">本地 GPU · v1.8（最新，免费）</option>
+          <option value="online|v1.8|PaddleOCR-VL-1.8" id="engOptOnline">在线 · PaddleOCR-VL-1.8（最新，每日限额）</option>
+
+        </select></label>
+      <div class="set-note cap-note" id="localCapNote" hidden></div>
+      <div class="set-row keyrow"><span>Access Token <i>在线必填 · 留空表示不修改</i></span>
+        <input class="set-input" id="setPaddleToken" type="password" placeholder="粘贴 AI Studio 令牌">
+        <a class="mini-btn key-link" href="https://aistudio.baidu.com/account/accessToken" target="_blank" rel="noopener" title="打开百度 AI Studio 的 Access Token 页面">获取 ↗</a>
+      </div>
+      <label class="set-row"><span>在线·方向纠正 <i>整页放反 / 横放自动转正 · 默认开</i></span>
+        <input type="checkbox" id="setOnlineOrient"></label>
+      <label class="set-row"><span>在线·页面拉平 <i>治书脊弯曲 / 曲面 · 默认关</i></span>
+        <input type="checkbox" id="setOnlineUnwarp"></label>
+      <div class="set-actions">
+        <button class="mini-btn" id="btnQuota">刷新剩余额度</button>
+        <b id="quotaText" class="gl-count">—</b>
+      </div>
+      <div class="set-note">在线识别用 PaddleOCR 官方托管服务：每个模型每天 20000 页，超出报 429；官方没有余额接口，这里的剩余页数是按本机提交成功的页数估的。结果落盘格式和本地一致，校对、术语、导出一律照旧。<br><b>页面拉平</b>默认关——它会先拉平再识别，框会跟着偏；只有书脊弯曲、纸面拱起的扫描件才值得开。<b>方向纠正</b>默认开——页面本来就正时它不动框，只在整页放反/横放时把图转正。</div>
+    </div>
+    <div class="set-group">
+      <div class="set-title">翻译 <i>点块的「译」出译文，方向在下面选</i></div>
+      <label class="set-row"><span>翻译引擎</span>
+        <select id="setTranslateEngine">
+          <option value="off">关闭</option>
+          <option value="hymt">本地 Hy-MT3（离线，术语命中最好）</option>
+          <option value="baidu">百度翻译</option>
+          <option value="deepl">DeepL</option>
+          <option value="google">Google 云翻译</option>
+          <option value="openai">OpenAI 兼容</option>
+        </select></label>
+      <label class="set-row"><span>源语言 <i>拿不准就用自动检测</i></span>
+        <select id="setTrFrom">
+          <option value="auto">自动检测</option>
+            <option value="zh">简体中文</option>
+            <option value="zh-TW">繁体中文</option>
+            <option value="en">英文</option>
+            <option value="ja">日文</option>
+            <option value="ko">韩文</option>
+            <option value="fr">法文</option>
+            <option value="de">德文</option>
+            <option value="es">西班牙文</option>
+            <option value="ru">俄文</option>
+            <option value="it">意大利文</option>
+            <option value="pt">葡萄牙文</option>
+        </select></label>
+      <label class="set-row"><span>目标语言 <i>译文用哪种语言</i></span>
+        <select id="setTrTo">
+            <option value="zh">简体中文</option>
+            <option value="zh-TW">繁体中文</option>
+            <option value="en">英文</option>
+            <option value="ja">日文</option>
+            <option value="ko">韩文</option>
+            <option value="fr">法文</option>
+            <option value="de">德文</option>
+            <option value="es">西班牙文</option>
+            <option value="ru">俄文</option>
+            <option value="it">意大利文</option>
+            <option value="pt">葡萄牙文</option>
+        </select></label>
+      <div id="hymtBox" hidden>
+        <label class="set-row"><span>用哪个模型</span>
+          <select id="setHymtModel">
+            <option value="1.8b">1.8B（快）</option>
+            <option value="7b">7B（准）</option>
+          </select></label>
+        <div class="set-actions">
+          <button class="mini-btn" id="btnHymtWarm" title="先把模型读进显存放着，之后翻译不用等">预载到显存</button>
+          <button class="mini-btn" id="btnHymtStop" title="把模型从显存里放掉（本地识别显存不够时用）">从显存卸载</button>
+          <b id="hymtState" class="gl-count">未运行</b>
+        </div>
+      </div>
+      <div class="set-sep"><b>在线引擎密钥</b><em>本地引擎（Hy-MT3）不用填</em></div>
+      <div class="set-row keyrow"><span>DeepL / OpenAI Key</span>
+        <input class="set-input" id="setTranslateKey" type="text" placeholder="两家共用这一格">
+        <a class="mini-btn key-link" href="https://www.deepl.com/your-account/keys" target="_blank" rel="noopener" title="打开 DeepL API Key 页面">DeepL ↗</a>
+        <a class="mini-btn key-link" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener" title="打开 OpenAI API Key 页面">OpenAI ↗</a>
+      </div>
+      <div class="set-row keyrow"><span>百度密钥</span>
+        <input class="set-input" id="setTranslateBkey" type="text" placeholder="与 AppID 配套">
+        <a class="mini-btn key-link" href="https://fanyi-api.baidu.com/manage/developer" target="_blank" rel="noopener" title="打开百度翻译开放平台控制台">获取 ↗</a>
+      </div>
+      <label class="set-row"><span>AppID <i>百度专用</i></span><input class="set-input" id="setTranslateAppid" type="text" placeholder="百度翻译开放平台 AppID"></label>
+      <div class="set-row keyrow"><span>Google API Key</span>
+        <input class="set-input" id="setTranslateGkey" type="text" placeholder="AIza… 云翻译 v2">
+        <a class="mini-btn key-link" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener" title="打开 Google Cloud 凭据页（需先启用 Cloud Translation API）">获取 ↗</a>
+      </div>
+      <div class="set-sep"><b>通用</b><em>接口地址 / 模型名 / 双语开关</em></div>
+      <div class="set-row keyrow"><span>网络代理</span>
+        <input class="set-input" id="setProxy" type="text" placeholder="留空=跟随系统代理；off=直连；或 http://127.0.0.1:7897">
+        <button class="mini-btn" id="btnNetCheck" title="按当前设置探测 Google / DeepL / 百度 是否连得上，不耗额度">测试连通</button>
+      </div>
+      <div class="net-check-note" id="netCheckNote" hidden></div>
+      <label class="set-row"><span>接口地址</span><input class="set-input" id="setTranslateBase" type="text" placeholder="可留空；用反代或自建时再填"></label>
+      <label class="set-row"><span>模型名</span><input class="set-input" id="setTranslateModel" type="text" placeholder="可留空，默认 gpt-4o-mini"></label>
+      <label class="set-row"><span>译文附英文原名 <i>霞浦（Xiapu）</i></span><input type="checkbox" id="setBilingual"></label>
+      <div class="set-actions">
+        <button class="mini-btn" id="btnGlossary" title="打开校对工具里的术语库">去校对工具改术语</button>
+        <b id="glCount" class="gl-count">0 条</b>
+      </div>
+      <div class="set-note">译文只有一份缓存：不管手动点译、全文翻译还是导出时自动译，译过的块直接复用，不会再花一次钱；想换一版点「重新翻译」。术语库一改，命中它的旧译文会弹窗问你要不要按新术语重译（仅此文档 / 全部文档 / 取消更新）。本地 Hy-MT3 完全离线、不吃额度（1.8B 快、7B 准），首次加载要十几秒。</div>
+    </div>
+    <div class="set-group">
+      <div class="set-title">局域网访问</div>
+      <label class="set-row"><span>允许同网段设备访问</span><input type="checkbox" id="setLan"></label>
+      <label class="set-row"><span>监听端口</span><input class="set-input" id="setLanPort" type="text" inputmode="numeric" value="7861"></label>
+      <div class="lan-urls" id="lanUrls">未开启。开启后同一 Wi-Fi／局域网内的手机、平板可以打开下面地址。</div>
+      <div class="set-note">开启后会在 0.0.0.0 另起一个服务，本机 7860 不受影响；首次可能被 Windows 防火墙拦，允许「专用网络」即可。只在可信网络下开。</div>
+    </div>
+    <div class="set-group">
+      <div class="set-title">数据与存储</div>
+      <div class="env-line"><span>文件数</span><b id="setFileCount">0</b></div>
+      <div class="env-line"><span>上传原件占用</span><b id="setUploadSize">—</b></div>
+      <div class="env-line"><span>解析结果占用</span><b id="setResultSize">—</b></div>
+      <div class="env-line"><span>磁盘剩余</span><b id="setDiskFree">—</b></div>
+      <div class="set-actions">
+        <button class="mini-btn" id="setOpenUploads">打开上传目录</button>
+        <button class="mini-btn" id="setOpenResults">打开结果目录</button>
+        <button class="mini-btn" id="setManage">管理我的数据</button>
+      </div>
+      <div class="set-note">权重缓存在项目目录的 models 里；上传件与解析结果可在「我的数据」逐个删或一键清空。</div>
+    </div>
+    <div class="set-group">
+      <div class="set-title">运行环境</div>
+      <div class="env-line"><span>识别方式</span><b id="envBackend">—</b></div>
+      <div class="env-line"><span>本地管线</span><b id="envLocal">—</b></div>
+      <div class="env-line"><span>在线模型</span><b id="envOnline">—</b></div>
+      <div class="env-line"><span>版本</span><b id="envVersion">—</b></div>
+      <div class="env-line"><span>安装目录</span><b id="envRoot" title="">—</b></div>
+      <div class="set-note" id="envEnvNote"></div>
+    </div>
+  </div>
+  <div class="drawer-foot">
+    <button class="side-btn" id="btnResetSettings" title="放弃本次未保存的修改，重新加载已保存的设置">还原未保存修改</button>
+    <button class="side-btn primary" id="btnSaveSettings">保存设置</button>
+  </div>
+</aside>
+
+<!-- 翻译浮窗（可拖动、可拉伸） -->
+<div id="trWin" class="tr-win" hidden>
+  <div class="tr-head" id="trHead">
+    <b>译文</b>
+    <select class="tr-engine-sel" id="trEngineSel" title="切换翻译引擎（只列出已配置好的）"></select>
+    <span class="tr-engine" id="trEngineTag">—</span>
+    <span class="tr-gap"></span>
+    <button class="mini-btn tr-star" id="trStar" title="把这一块加进星标，之后可导出成 PDF">☆ 星标</button>
+    <button class="mini-btn tv tr-tv" id="trTv" title="这段译文我核过了：点一下记成「已核实翻译」，整块变绿">未核实翻译</button>
+    <button class="mini-btn" id="trWide" title="展开原文列与本块名词，便于入库">原文 / 名词</button>
+    <button class="mini-btn" id="trRetry">重新译</button>
+    <button class="icon-btn" id="trClose">✕</button>
+  </div>
+  <div class="tr-body">
+    <div class="tr-col tr-src"><div class="tr-coltitle">原文</div><div id="trSrc" class="tr-list"></div></div>
+    <div class="tr-col tr-dst"><div class="tr-coltitle">译文</div><div id="trDst" class="tr-list"></div></div>
+    <div class="tr-col tr-namecol" id="trNames" hidden>
+      <div class="tr-coltitle tr-names-title">本块名词<span class="tr-names-tip">点名词定位，入库进术语库</span></div>
+      <div class="tr-names-list" id="trNamesList"></div>
+    </div>
+  </div>
+  <div class="tr-foot" id="trFoot">拖动标题栏可移动，右下角可拉伸。</div>
+</div>
+
+<!-- 我的数据 -->
+<div class="modal-mask" id="dataMask" hidden>
+  <div class="data-modal">
+    <div class="modal-head">
+      <b>我的数据</b>
+      <div class="dm-head-right">
+        <span class="dm-disk" id="dmDisk"></span>
+        <button class="icon-btn" id="btnCloseData">✕</button>
+      </div>
+    </div>
+    <div class="dm-bar">
+      <div class="dm-search"><input id="dmSearch" type="search" placeholder="按文件名搜索…" autocomplete="off"></div>
+      <button class="mini-btn" id="dmSelectAll">全选</button>
+      <button class="mini-btn" id="dmInvert">反选</button>
+      <span class="dm-selinfo" id="dmSelInfo">已选 0 项</span>
+      <div class="dm-bar-right">
+        <button class="mini-btn" id="dmParseSel">解析所选</button>
+        <button class="mini-btn" id="dmParseAll">解析全部未解析</button>
+        <button class="mini-btn" id="dmOpenDir">打开数据目录</button>
+        <button class="mini-btn danger" id="dmDelSel">删除所选</button>
+        <button class="mini-btn danger" id="dmClear">清空全部</button>
+      </div>
+    </div>
+    <div class="dm-stats" id="dmStats"></div>
+    <div class="dm-list" id="dmList"></div>
+    <div class="dm-foot">
+      <span>删除会同时移除上传原件与解析结果，不可恢复；解析结果也可单独清空后重新解析。</span>
+      <button class="mini-btn" id="dmCleanOrphans" title="清理已不在列表里的残留结果目录">清理残留结果</button>
+      <button class="mini-btn" id="dmClearResults">仅清空解析结果</button>
+    </div>
+  </div>
+</div>
+
+<!-- 任务队列 -->
+<div class="modal-mask" id="queueMask" hidden>
+  <div class="data-modal queue-modal">
+    <div class="modal-head">
+      <b>任务队列</b>
+      <div class="dm-head-right">
+        <span class="dm-disk" id="queueSummary"></span>
+        <button class="icon-btn" id="btnCloseQueue">✕</button>
+      </div>
+    </div>
+    <div class="q-list" id="queueList"></div>
+    <div class="dm-foot">
+      <span>解析任务按顺序执行（同一时间只跑一个）；失败的可以重试，排队/进行中的可以取消。</span>
+      <button class="mini-btn danger" id="queueClearDone">清除已完成</button>
+    </div>
+  </div>
+</div>
+
+<!-- 整页 Markdown 编辑 -->
+<div class="modal-mask" id="mdMask" hidden>
+  <div class="md-modal">
+    <div class="modal-head">
+      <b id="mdTitle">编辑本页 Markdown</b>
+      <button class="icon-btn" id="btnCloseMd">✕</button>
+    </div>
+    <div class="md-body">
+      <div class="md-pane">
+        <div class="md-pane-head">Markdown 源码</div>
+        <textarea id="mdText" spellcheck="false"></textarea>
+      </div>
+      <div class="md-split"></div>
+      <div class="md-pane">
+        <div class="md-pane-head">实时预览</div>
+        <div class="md-preview" id="mdPreview"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span>保存后会重建本页区块（原版面框对应关系失效），导出内容同步更新。</span>
+      <div class="md-foot-btns">
+        <button class="mini-btn" id="btnCancelMd">取消</button>
+        <button class="mini-btn primary" id="btnSaveMd">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 校对中心 -->
+<div class="modal-mask" id="reviewMask" hidden>
+  <div class="review-modal" data-size="mid">
+    <div class="modal-head tg-drag" title="按住这里可以拖动整个面板，双击切换 50%／全屏">
+      <b><span class="tg-grip">⠿</span> 校对中心 · <span id="rvFile">—</span></b>
+      <div class="rv-head-right">
+        <span class="rv-stat" id="rvStat">—</span>
+        <span class="sz-group">
+          <button class="mini-btn sz-btn" data-sz="half" title="缩到 50% 屏">50%</button>
+          <button class="mini-btn sz-btn on" data-sz="mid" title="75% 屏">75%</button>
+          <button class="mini-btn sz-btn" data-sz="full" title="铺满窗口">全屏</button>
+        </span>
+        <button class="icon-btn" id="btnCloseReview">✕</button>
+      </div>
+    </div>
+    <div class="rv-progress">
+      <div class="rv-pbar"><i id="rvPbar"></i></div>
+      <span class="rv-ptext" id="rvProgText">已检查 0 / 0</span>
+      <span class="rv-break" id="rvBreak"></span>
+    </div>
+    <div class="rv-keys">
+      <span><kbd>j</kbd><kbd>k</kbd> 上下移动</span>
+      <span><kbd>y</kbd> 记成已检查</span>
+      <span><kbd>e</kbd> 改文字</span>
+      <span><kbd>Enter</kbd> 保存并下一条</span>
+      <span><kbd>g</kbd> 整页/局部</span>
+      <span><kbd>n</kbd> 标为噪声</span>
+      <span><kbd>Esc</kbd> 关闭</span>
+    </div>
+    <div class="rv-bar">
+      <div class="rv-tabs">
+        <button class="rv-tab on" data-f="pending">待确认 <b id="rvCntPend">0</b></button>
+        <button class="rv-tab" data-f="verified">已检查 <b id="rvCntOk">0</b></button>
+        <button class="rv-tab" data-f="all">全部存疑 <b id="rvCntAll">0</b></button>
+      </div>
+      <span class="rv-undo">
+        <button class="mini-btn rv-undo-btn" id="rvUndo" title="撤回上一步改动（Ctrl+Z）：和主界面是同一套记录，改字、检查、噪声、合并都能退">↶ 撤回</button>
+        <button class="mini-btn rv-undo-btn" id="rvRedo" title="重做刚撤回的那一步（Ctrl+Shift+Z）">↷ 重做</button>
+      </span>
+      <label class="rv-conf" title="存疑阈值：置信度低于这个分数才算「待确认」，可 0.5–0.8 之间调">存疑阈值
+        <select id="rvConf">
+          <option value="0.50">0.50</option>
+          <option value="0.55">0.55</option>
+          <option value="0.60">0.60</option>
+          <option value="0.65">0.65</option>
+          <option value="0.70">0.70</option>
+          <option value="0.75">0.75</option>
+          <option value="0.80" selected>0.80</option>
+        </select>
+      </label>
+      <input id="rvSearch" class="rv-search" placeholder="在存疑内容里搜字词…">
+      <input id="rvPage" class="rv-page" placeholder="页码" inputmode="numeric">
+      <button class="mini-btn" id="rvPageGo">定位页</button>
+      <button class="mini-btn" id="rvRefresh" title="重新统计">↻</button>
+      <button class="mini-btn" id="rvTermSync" title="命中更新的：术语库改过之后（新增 / 修改 / 删除），已经译好的段落里还有用旧译名的，这里按最新术语重译一遍。人工点译、全文翻译、自动翻译的段落都算；点一下会先说明再让你选范围">↺ 命中更新的</button>
+    </div>
+    <div class="rv-merge" id="rvMerge" hidden>
+      <span id="rvMergeInfo">已选 0 项</span>
+      <input id="rvMergeText" placeholder="合并后的文本（可留空按位置自动拼接）">
+      <button class="mini-btn" id="rvMergeDo">合并选中</button>
+      <button class="mini-btn" id="rvMergeCancel">取消</button>
+    </div>
+    <div class="rv-split">
+      <div class="rv-list" id="rvList"></div>
+      <div class="rv-imgcol" id="rvImgCol">
+        <div class="rv-imghead">
+          <span class="rv-imgtitle" id="rvImgTitle">点左侧一条，直接看原图</span>
+          <button class="mini-btn rot-btn" id="rvBtnRot" title="旋转当前页（和主视图同一份设置：这台电脑上这页转过多少度，这里就跟着转）">⟳ 旋转</button>
+          <button class="mini-btn" id="rvImgWhole" title="整页 / 局部切换">整页</button>
+        </div>
+        <div class="rv-imgbox" id="rvImgBox">
+          <div class="rv-imgempty">点左侧任意一条，这里直接显示它所在的原图位置，不用退出校对中心</div>
+        </div>
+      </div>
+    </div>
+    <div class="rv-foot">
+      <span id="rvFoot">—</span>
+      <div>
+        <button class="mini-btn" id="rvMore">加载更多</button>
+        <button class="mini-btn" id="rvOkPage">本页全部检查</button>
+        <button class="mini-btn" id="rvNoOkPage" title="把当前列表里已记成已检查的项全部撤回">撤回本页检查</button>
+        <button class="mini-btn primary" id="rvClose">完成校对</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 校对工具：术语库 / 批量清理 / 噪声治理 / 改动留痕 / 表格校对 -->
+<div class="modal-mask tools-mask" id="toolsMask" hidden>
+  <div class="review-modal tools-modal" data-size="mid">
+    <div class="modal-head tg-drag" title="按住这里可以拖动整个面板">
+      <b><span class="tg-grip">⠿</span> 校对工具 · <span id="tgFile">—</span></b>
+      <div class="rv-head-right tg-szgroup">
+        <button class="mini-btn tg-sz" data-sz="half" title="缩到 50%，方便看后面的效果">50%</button>
+        <button class="mini-btn tg-sz on" data-sz="mid" title="中等窗口（75%）">75%</button>
+        <button class="mini-btn tg-sz" data-sz="full" title="铺满窗口">全屏</button>
+        <button class="icon-btn" id="btnCloseTools">✕</button>
+      </div>
+    </div>
+    <div class="tg-tabs">
+      <button class="tg-tab on" data-t="terms">术语库</button>
+      <button class="tg-tab" data-t="clean">标点与空格清理</button>
+      <button class="tg-tab" data-t="merge">合段</button>
+      <button class="tg-tab" data-t="xl">跨页续接</button>
+      <button class="tg-tab" data-t="noise">噪声块治理</button>
+      <button class="tg-tab" data-t="hist">改动留痕</button>
+      <button class="tg-tab" data-t="table">表格校对</button>
+    </div>
+
+    <div class="tg-body">
+      <!-- 术语库 -->
+      <div class="tg-pane" data-p="terms">
+        <div class="tg-row">
+          <textarea id="tgTerms" spellcheck="false"
+            placeholder="换行、英文分号 ; 或中文分号 ；、逗号都算分隔符，随便怎么排都行，例如：&#10;张三; 李四&#10;王五&#10;赵六，某某县志"></textarea>
+          <div class="tg-side">
+            <button class="mini-btn primary" id="tgTermsSave">保存词库</button>
+            <button class="mini-btn" id="tgTermsScan">扫描全书</button>
+          </div>
+        </div>
+        <div class="tg-hint">换行 / <code>;</code> / <code>；</code> / <code>,</code> / <code>、</code> 都能当分隔符，一行里用分号隔开多个词也不会被当成一个词。人名、地名、书名、机构名都可以。扫描会统计每个词在全书出现的次数：
+          <b>中文</b>输入简体或繁体都行，会同时统计另一种写法（蓝色的就是自动匹配到的异体写法）；
+          <b>英文</b>输入 <code>xia pu</code> 会一并命中 <code>xiapu</code>、<code>xia-pu</code>、<code>Xia Pu</code> 这类空格／连字符／大小写差异；
+          另外「只出现前缀或后缀、比全词还多」的写法会被列为疑似漏字/错写。</div>
+        <div class="tg-sub">
+          <div class="tg-subhead"><b>术语库（双语 / 单语）</b><span>双语＝翻译用：英文先换成占位符锁住，译回你定的中文名；只填英文的单语条目只用于正文加粗，不改译文</span></div>
+          <div class="gl-embed">
+            <div class="gloss-add">
+              <input class="set-input" id="glZh" placeholder="中文名（可留空：只填英文＝单语）">
+              <input class="set-input" id="glEn" placeholder="英文写法，逗号分隔：Xiapu, Hsia-pu">
+              <button class="mini-btn primary" id="btnGlAdd">添加</button>
+            </div>
+            <input class="set-input" id="glSearch" placeholder="搜索中文或英文…">
+            <div class="gloss-list" id="glList"></div>
+            <div class="gl-foot">
+              <span id="glStat">0 条</span>
+              <div class="gloss-pager">
+                <button class="mini-btn" id="glPrev" title="上一页">‹ 上一页</button>
+                <span id="glPageInfo">1 / 1</span>
+                <button class="mini-btn" id="glNext" title="下一页">下一页 ›</button>
+                <select id="glPageSize" title="每页显示多少条">
+                  <option value="10">10 条/页</option>
+                  <option value="20" selected>20 条/页</option>
+                  <option value="50">50 条/页</option>
+                  <option value="100">100 条/页</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="tg-result" id="tgTermsResult"></div>
+      </div>
+
+      <!-- 批量清理 -->
+      <div class="tg-pane" data-p="clean" hidden>
+        <div class="tg-row">
+          <div class="tg-opts">
+            <label><input type="checkbox" id="tgOpSpaces" checked> 去掉汉字之间的空格（竖排断行）</label>
+            <label><input type="checkbox" id="tgOpPunct" checked> 中文旁的半角标点转全角（, ; : ? ! 括号）</label>
+            <label><input type="checkbox" id="tgOpTrail" checked> 去掉行首尾空格、压缩多余空行</label>
+            <label class="tg-scope">范围：
+              <select id="tgCleanScope">
+                <option value="all">全书</option>
+                <option value="page">仅当前页</option>
+              </select>
+            </label>
+          </div>
+          <div class="tg-side">
+            <button class="mini-btn" id="tgCleanPreview">预览</button>
+            <button class="mini-btn primary" id="tgCleanApply">执行清理</button>
+          </div>
+        </div>
+        <div class="tg-hint">执行前会自动保存整页快照，可在「改动留痕」里一键撤销。</div>
+        <div class="tg-result" id="tgCleanResult"></div>
+      </div>
+
+      <!-- 整页合段 -->
+      <div class="tg-pane" data-p="merge" hidden>
+        <div class="tg-row">
+          <div class="tg-opts">
+            <label><input type="checkbox" id="tgMergePar"> 遇到段落缩进就断开（不勾＝整栏文字并成一块）</label>
+            <label class="tg-scope">间距阈值 <input id="tgMergeGap" class="gal-px" type="number" min="0" max="3" step="0.1" value="1.2"> 倍字号</label>
+            <label class="tg-scope">字号容差 <input id="tgMergeTol" class="gal-px" type="number" min="0.05" max="0.8" step="0.05" value="0.25"></label>
+          </div>
+          <div class="tg-side">
+            <button class="mini-btn" id="tgMergePreview">预览</button>
+            <button class="mini-btn primary" id="tgMergeApply">合段</button>
+          </div>
+        </div>
+        <div class="tg-hint">只并正文类的块：同一栏、彼此紧挨、字号一致才并成一块；中间夹着标题／图片／表格／公式／页眉页脚／页码的一律断开，字号变化大的也断开。合完可在「撤回」里还原，单个块还能点「拆回 N 块」再拆开。</div>
+        <div class="tg-result" id="tgMergeResult"></div>
+      </div>
+
+      <!-- 噪声治理 -->
+      <div class="tg-pane" data-p="noise" hidden>
+        <div class="tg-row">
+          <div class="tg-opts" id="tgNoiseOpts"></div>
+          <div class="tg-side">
+            <button class="mini-btn primary" id="tgNoiseAdd">按类别标为噪声</button>
+            <button class="mini-btn" id="tgNoiseDel">取消这些类别</button>
+            <button class="mini-btn" id="tgNoiseRefresh">刷新</button>
+          </div>
+        </div>
+        <div class="tg-zrow">
+          <span class="tg-zt">作用范围</span>
+          <select id="tgNoiseScope" class="tg-scope-sel">
+            <option value="all">全书</option>
+            <option value="page">仅当前页</option>
+          </select>
+          <span class="tg-dim" id="tgNoiseScopeTip">下面「按类别」和「按区域」的按钮都按这里的范围执行，动手前会先告诉你影响多少块。</span>
+        </div>
+        <div class="tg-hint">标为噪声的块不会出现在导出的 Markdown / Word 里，也不占用「待确认」名额。</div>
+        <div class="tg-zrow">
+          <span class="tg-zt">按区域处理（不管识别成什么类别）</span>
+          <label class="gal-chk">页眉顶部 <input id="tgHeadPct" class="gal-px" type="number" min="0" max="40" step="1" value="10">%</label>
+          <label class="gal-chk">页脚底部 <input id="tgFootPct" class="gal-px" type="number" min="0" max="40" step="1" value="8">%</label>
+          <button class="mini-btn" id="tgZoneHead">只标页眉</button>
+          <button class="mini-btn" id="tgZoneFoot">只标页脚</button>
+          <button class="mini-btn primary" id="tgZoneBoth">页眉+页脚都标</button>
+          <button class="mini-btn" id="tgZoneUndo">取消这些区域</button>
+        </div>
+        <div class="tg-hint" id="tgZoneTip">「页眉」= 整块都落在页面顶部 X% 以内的块（书名、章节名、书耳）；「页脚」= 整块都落在底部 Y% 以内的块（页码、脚注线、版权行）。先填百分比再点按钮，误标了可以用「取消这些区域」整片撤回。</div>
+        <div class="tg-result" id="tgNoiseResult"></div>
+      </div>
+
+      <!-- 改动留痕 -->
+      <div class="tg-pane" data-p="hist" hidden>
+        <div class="tg-row">
+          <div class="tg-side"><button class="mini-btn" id="tgHistRefresh">刷新</button></div>
+        </div>
+        <div class="tg-hint">这里记录每一次人工改文字、表格编辑、清理与噪声标记，可单条撤销。</div>
+        <div class="tg-result" id="tgHistResult"></div>
+      </div>
+
+      <!-- 跨页续接：证据够强的不再逐处确认 -->
+      <div class="tg-pane" data-p="xl" hidden>
+        <div class="tg-row">
+          <div class="tg-opts tg-xl-opts">
+            <label class="tg-xl-l">可信度阈值
+              <input id="tgXlConf" class="gal-px" type="number" min="0.5" max="1" step="0.05" value="0.75">
+            </label>
+            <span class="tg-dim" id="tgXlConfTip">阈值 0.75 ＝ 证据达到 6 分（满分 8）才算「够强」</span>
+          </div>
+          <div class="tg-side">
+            <button class="mini-btn" id="tgXlRefresh">重新统计</button>
+            <button class="mini-btn primary" id="tgXlAuto">接上够强的那几处</button>
+          </div>
+        </div>
+        <div class="tg-xl-show">
+          <label class="tg-xl-chk">
+            <input type="checkbox" id="tgXlChipShow" checked>
+            <span>主页面显示「跨页待定」按钮</span>
+          </label>
+          <span class="tg-dim" id="tgXlChipTip">主页面标签行里保留「跨页待定」按钮，随时能看到还有几处要定</span>
+        </div>
+        <div class="tg-result" id="tgXlResult"></div>
+        <div class="tg-hint" id="tgXlHint">「跨页待定」只提醒「证据不够强、值得你看一眼」的那几处；达到阈值的这些，一点「按阈值自动接上」就统一当成同一段（翻译会把两页连起来读、导出也不断开），不需要你逐处确认。接错了在「撤回」里一步还原，单处也能在页面顶部提示条上点「断开」。</div>
+      </div>
+
+      <!-- 表格校对 -->
+      <div class="tg-pane" data-p="table" hidden>
+        <div class="tg-row">
+          <div class="tg-opts">
+            <label>选择表格块：<select id="tgTablePick"></select></label>
+            <label>页码：<input id="tgTablePage" class="rv-page" placeholder="页" inputmode="numeric"></label>
+            <button class="mini-btn" id="tgTableLoad">载入</button>
+          </div>
+          <div class="tg-side">
+            <button class="mini-btn" id="tgTableRowAdd">＋行</button>
+            <button class="mini-btn" id="tgTableColAdd">＋列</button>
+            <button class="mini-btn primary" id="tgTableSave">保存表格</button>
+          </div>
+        </div>
+        <div class="tg-hint">点单元格直接改字；右键单元格可删除该行/列。</div>
+        <div class="tg-table-wrap" id="tgTableWrap"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 图片汇集 -->
+<div class="modal-mask" id="galMask" hidden>
+  <div class="review-modal gal-modal" data-size="mid">
+    <div class="modal-head tg-drag" title="按住这里可以拖动整个面板，双击切换 50%／全屏">
+      <b><span class="tg-grip">⠿</span> 图片汇集 · <span id="galFile">—</span></b>
+      <div class="rv-head-right">
+        <span class="rv-stat" id="galStat">—</span>
+        <span class="sz-group">
+          <button class="mini-btn sz-btn" data-sz="half" title="缩到 50% 屏">50%</button>
+          <button class="mini-btn sz-btn on" data-sz="mid" title="75% 屏">75%</button>
+          <button class="mini-btn sz-btn" data-sz="full" title="铺满窗口">全屏</button>
+        </span>
+        <button class="icon-btn" id="btnCloseGal">✕</button>
+      </div>
+    </div>
+    <div class="rv-bar">
+      <button class="mini-btn" id="galAllKeep">全部需要</button>
+      <button class="mini-btn" id="galAllDrop">全部不需要</button>
+      <button class="mini-btn" id="galPageDrop">本页全部不要</button>
+      <input id="galPage" class="rv-page" placeholder="页码" inputmode="numeric">
+      <button class="mini-btn" id="galPageOnly">只看该页</button>
+      <button class="mini-btn" id="galRefresh">↻</button>
+      <label class="gal-chk"><input type="checkbox" id="galWhole" checked> 显示整页（红框标出图片位置）</label>
+      <label class="gal-chk" title="小于该尺寸的小图标、装饰图形不显示（原始像素，宽或高小于该值即算小图）"><input type="checkbox" id="galHideSmall" checked> 隐藏小图 &lt;
+        <input id="galMinPx" class="gal-px" type="number" min="0" step="10" value="150" title="像素阈值，回车生效">px</label>
+      <label class="gal-chk" title="导出 PDF 的画质：原图＝按该页扫描件原生像素渲染，不缩不放大，文件较大">画质
+        <select id="galDpi" class="gal-px gal-dpi">
+          <option value="0" selected>原图（不缩）</option>
+          <option value="200">200dpi</option>
+          <option value="150">150dpi（小文件）</option>
+        </select></label>
+      <div class="gal-spacer"></div>
+      <button class="mini-btn primary" id="galExport">导出所选 PDF</button>
+    </div>
+    <div class="gal-grid" id="galGrid"></div>
+    <div class="rv-foot"><span id="galFoot">—</span>
+      <span class="gal-pager">
+        <button class="mini-btn" id="galPrev">‹ 上一页</button>
+        <input id="galPv" class="rv-page" placeholder="页" inputmode="numeric">
+        <span id="galPvInfo">1 / 1</span>
+        <button class="mini-btn" id="galNext">下一页 ›</button>
+        <span class="gal-tip">导出的 PDF 每页一张整页图，红框标出图片位置、页脚标注原书页码</span>
+      </span>
+    </div>
+  </div>
+</div>
+
+<!-- 星标清单 -->
+<div class="modal-mask" id="starMask" hidden>
+  <div class="review-modal starw-modal" data-size="mid">
+    <div class="modal-head tg-drag" title="按住这里可以拖动整个面板，双击切换 50%／全屏">
+      <b><span class="tg-grip">⠿</span> ★ 星标清单 · <span id="starFile">—</span></b>
+      <div class="rv-head-right">
+        <span class="rv-stat" id="starStat">—</span>
+        <span class="sz-group">
+          <button class="mini-btn sz-btn" data-sz="half" title="缩到 50% 屏">50%</button>
+          <button class="mini-btn sz-btn on" data-sz="mid" title="75% 屏">75%</button>
+          <button class="mini-btn sz-btn" data-sz="full" title="铺满窗口">全屏</button>
+        </span>
+        <button class="icon-btn" id="btnCloseStar">✕</button>
+      </div>
+    </div>
+    <div class="starw-gate" id="starGate">—</div>
+    <div class="sw-selbar" id="starSelBar" hidden>
+      <span id="starSelInfo">—</span>
+      <span class="starw-spacer"></span>
+      <button class="mini-btn" id="starSelPage" title="只勾当前列表里显示出来的这些（切了页签就勾那一类）">勾选本页</button>
+      <button class="mini-btn" id="starSelAll" title="把星标全部勾上">全选</button>
+      <button class="mini-btn" id="starSelNone" title="一条都不勾＝导出全部（默认）">清空勾选</button>
+      <button class="mini-btn primary" id="starSelTv" hidden
+              title="把勾中的、已译还没核实的一条条记成「已核实翻译」，核实后整块变绿">核实勾选的译文</button>
+      <button class="mini-btn primary" id="starSelTr" hidden
+              title="把勾中的、还没译的星标一条条翻完；翻译只是翻译，核不核实另说">翻译勾选的条目</button>
+    </div>
+    <div class="starw-bar">
+      <select id="starScope" class="kw-folder-sel" title="星标范围：当前这本书，或某个文件夹里的所有书（和多关键词检索的范围下拉一样）"></select>
+      <label class="starw-sortlb" for="starSort">排列</label>
+      <select id="starSort" class="starw-sort-sel" title="星标排序方式（导出的 PDF 也按这个顺序排）">
+        <option value="time_desc">最新添加在前（时间降序）</option>
+        <option value="page">按页码顺序排列</option>
+        <option value="time_asc">按添加日期排列（早→晚）</option>
+      </select>
+      <span class="starw-spacer"></span>
+    </div>
+    <div class="starw-filter" id="starFilter">
+      <button class="swf on" data-f="all">全部 <b id="swfAll">0</b></button>
+      <button class="swf" data-f="todo">未译 <b id="swfTodo">0</b></button>
+      <span class="starw-spacer"></span>
+      <button class="mini-btn" id="starTrashTg" title="取消过的星标都在这儿，可恢复或彻底删除">回收站 <b id="starTrashN">0</b></button>
+      <button class="mini-btn" id="starTrashPurge" hidden>清空回收站</button>
+    </div>
+    <div class="starw-search">
+      <input id="starQ" class="kw-input" type="text"
+             placeholder="在星标里找：多个关键词用「，」「、」「。」隔开，任一命中就列出（原文 / 译文 / 术语 / 页码都算）">
+      <button class="mini-btn primary" id="starQGo">检索</button>
+      <button class="mini-btn" id="starQClear">清空</button>
+      <span class="kw-hint" id="starQHint">英文不分大小写；填了词就只在命中的星标里翻</span>
+    </div>
+    <div class="starw-list" id="starList"></div>
+    <div class="starw-foot">
+      <span class="starw-tip" id="starTip" title="逐条翻译、核实译文；术语点中文名就能改">术语点名字就能改</span>
+      <span class="starw-spacer"></span>
+      <button class="mini-btn" id="starForce" title="不等检查：把还没译的星标整批自动翻译，译完直接导出（快，但不准确）">没翻译，直接自动翻译导出（不准确）</button>
+      <button class="mini-btn" id="starExportPlain" title="只出 ① 原文截图 + ② 识别文字，不排译文，也不需要先译完">导出原文+识别文字 PDF（无译文）</button>
+      <button class="mini-btn primary" id="starExport">导出原文+识别文字+翻译+术语 PDF</button>
+      <button class="mini-btn starw-done" id="starDone" title="翻译看过、术语核过就点这里关掉窗口（点遮罩不会关，避免误关丢进度）">完成</button>
+    </div>
+  </div>
+</div>
+
+<!-- 待确认术语 -->
+<div class="modal-mask" id="termMask" hidden>
+  <div class="review-modal termw-modal" data-size="mid">
+    <div class="modal-head tg-drag" title="按住这里可以拖动整个面板，双击切换 50%／全屏">
+      <b><span class="tg-grip">⠿</span> 待确认术语 · <span id="termFile">—</span></b>
+      <div class="rv-head-right">
+        <span class="rv-stat" id="termStat">—</span>
+        <span class="sz-group">
+          <button class="mini-btn sz-btn" data-sz="half" title="缩到 50% 屏">50%</button>
+          <button class="mini-btn sz-btn on" data-sz="mid" title="75% 屏">75%</button>
+          <button class="mini-btn sz-btn" data-sz="full" title="铺满窗口">全屏</button>
+        </span>
+        <button class="icon-btn" id="btnCloseTerm">✕</button>
+      </div>
+    </div>
+    <div class="starw-gate" id="termGate">—</div>
+    <div class="starw-search">
+      <input id="termQ" class="kw-input" type="text"
+             placeholder="在待确认术语里找：中英文都算（英文不分大小写）">
+      <button class="mini-btn primary" id="termQGo">检索</button>
+      <button class="mini-btn" id="termQClear">清空</button>
+      <span class="kw-hint" id="termQHint">点中文就地编辑，回车＝完成并入库；不要的点「排除」，以后不再出现</span>
+    </div>
+    <div class="starw-list" id="termList"></div>
+    <div class="starw-foot">
+      <span class="starw-tip" id="termTip">入库、排除的条目会在这里留到关窗，关窗后就不再列出来了</span>
+      <span class="starw-spacer"></span>
+      <button class="mini-btn termw-done" id="termDone" title="关掉这个窗口（入库、排除的都已经记住了）">完成</button>
+    </div>
+  </div>
+</div>
+
+<!-- 多关键词检索 -->
+<div class="modal-mask" id="kwMask" hidden>
+  <div class="review-modal starw-modal kw-modal" data-size="mid">
+    <div class="modal-head tg-drag" title="按住这里可以拖动整个面板，双击切换 50%／全屏">
+      <b><span class="tg-grip">⠿</span> 🔍 多关键词检索 · <span id="kwFile">—</span></b>
+      <div class="rv-head-right">
+        <span class="rv-stat" id="kwStat">—</span>
+        <span class="sz-group">
+          <button class="mini-btn sz-btn" data-sz="half" title="缩到 50% 屏">50%</button>
+          <button class="mini-btn sz-btn on" data-sz="mid" title="75% 屏">75%</button>
+          <button class="mini-btn sz-btn" data-sz="full" title="铺满窗口">全屏</button>
+        </span>
+        <button class="icon-btn" id="btnCloseKw">✕</button>
+      </div>
+    </div>
+    <div class="kw-bar">
+      <select id="kwScope" class="kw-folder-sel" title="检索范围：当前这本书，或整个文件夹里的所有书（选文件夹＝原来那个「文件夹检索」）"></select>
+      <input id="kwInput" class="kw-input" type="text"
+             placeholder="输入关键词：多个用「，」「、」「。」隔开（空格不算分隔，英文词里的空格照旧）">
+      <button class="mini-btn primary" id="kwGo">检索</button>
+      <button class="mini-btn" id="kwClear">清空</button>
+      <span class="kw-hint" id="kwHint">多个词用「，」「、」「。」隔开（别打空格）；不分大小写，「Fuh-Chow」＝「fuh chow」；标了噪声的块不算；识别原文和已译内容一起找</span>
+    </div>
+    <div class="starw-gate" id="kwGate">输入关键词后点「检索」</div>
+    <div class="sw-selbar" id="kwSelBar" hidden>
+      <span id="kwSelInfo">—</span>
+      <span class="starw-spacer"></span>
+      <button class="mini-btn" id="kwSelPage" title="只勾当前这一页的条目">勾选本页</button>
+      <button class="mini-btn" id="kwSelAll" title="把这次命中的全部条目都勾上">全选</button>
+      <button class="mini-btn" id="kwSelNone" title="一条都不勾＝导出全部（默认）">清空勾选</button>
+      <button class="mini-btn primary" id="kwSelTv" hidden
+              title="把勾中的、已译还没核实的一条条记成「已核实翻译」，核实后整块变绿">核实勾选的译文</button>
+      <button class="mini-btn primary" id="kwSelTr" hidden
+              title="把勾中的、还没译的条目一条条翻完；翻译只是翻译，核不核实另说">翻译勾选的条目</button>
+    </div>
+    <div class="starw-filter" id="kwFilter">
+      <button class="swf on" data-f="all">全部 <b id="kwfAll">0</b></button>
+      <button class="swf" data-f="todo">未译 <b id="kwfTodo">0</b></button>
+    </div>
+    <div class="starw-list" id="kwList"></div>
+    <div class="kw-pager" id="kwPager" hidden>
+      <button class="mini-btn" id="kwPgFirst" title="回到第一页">⏮ 第一页</button>
+      <button class="mini-btn" id="kwPgPrev" title="上一页">‹ 上一页</button>
+      <span class="kw-pg-info">第 <input id="kwPgNo" class="kw-pg-no" type="number" min="1" value="1"
+        title="填页码回车直接跳过去"> / <b id="kwPgTotal">1</b> 页</span>
+      <button class="mini-btn" id="kwPgNext" title="下一页">下一页 ›</button>
+      <button class="mini-btn" id="kwPgLast" title="跳到最后一页">最后一页 ⏭</button>
+      <span class="kw-pg-range" id="kwPgRange" title="每页 50 条只影响这里怎么翻页；点「导出」永远是这次命中的全部条目"></span>
+    </div>
+    <div class="starw-foot">
+      <span class="kw-count" id="kwFoot">—</span>
+      <span class="starw-spacer"></span>
+      <button class="mini-btn warn-btn" id="kwForce"
+              title="还没核实译文就整批自动翻译再导出：快，但译文可能不准（会先弹警告）">没核实译文就自动翻译导出（不准确）</button>
+      <button class="mini-btn plain-btn" id="kwExportPlain"
+              title="只排「① 原文截图 + ② 识别文字」两栏，不排译文、也不翻译，没译过的条目照样能导">导出原文+识别文字 PDF（无译文）</button>
+      <button class="mini-btn primary" id="kwExport"
+              title="每一行都排齐：① 原文截图 + ② 识别文字 + ③ 翻译 + ④ 术语（页脚附来源页码）">导出原文+识别文字+翻译+术语 PDF</button>
+      <button class="mini-btn starw-done" id="kwDone"
+              title="看完就点这里关窗；点遮罩不会关，免得误关丢进度">完成</button>
+    </div>
+  </div>
+</div>
+<!-- 导出 / 任务 进度条（所有下载都走它） -->
+<div class="modal-mask" id="progMask" hidden>
+  <div class="prog-box">
+    <div class="prog-title" id="pgTitle">正在导出…</div>
+    <div class="prog-row">
+      <div class="prog-bar"><div class="prog-fill" id="pgFill"></div></div>
+      <b class="prog-pct" id="pgPct">0%</b>
+    </div>
+    <div class="prog-text" id="pgText">准备中…</div>
+    <div class="prog-foot">
+      <div class="prog-sub" id="pgSub"></div>
+      <button class="mini-btn danger prog-cancel" id="pgCancel" title="中途不要了，立刻停下">✕ 取消导出</button>
+    </div>
+  </div>
+</div>
+
+<!-- 停止 / 重新启动飞桨：整窗灰掉，只有这块能点 -->
+<div class="power-mask" id="powerMask" hidden>
+  <div class="power-box">
+    <div class="power-title" id="pwTitle">正在关闭所有运行组件…</div>
+    <div class="power-bar" id="pwBar"><div class="power-fill" id="pwFill"></div></div>
+    <div class="power-steps" id="pwSteps"></div>
+    <div class="power-note" id="pwNote">识别、翻译、后台任务都会退出，显存会释放。停住期间这个页面只显示这句话。</div>
+    <div class="power-foot">
+      <button class="mini-btn primary" id="pwStart" hidden>▶ 重新启动飞桨</button>
+    </div>
+  </div>
+</div>
+
+<!-- confirm modal -->
+<div class="modal-mask" id="confirmMask" hidden>  <div class="confirm">
+    <div class="confirm-title" id="cfTitle">确认操作</div>
+    <div class="confirm-text" id="cfText"></div>
+    <div class="confirm-foot">
+      <button class="mini-btn" id="cfCancel">取消</button>
+      <button class="mini-btn danger" id="cfOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- prompt modal -->
+<div class="modal-mask" id="promptMask" hidden>
+  <div class="confirm">
+    <div class="confirm-title" id="pmTitle">重命名</div>
+    <div class="confirm-text" id="pmText"></div>
+    <input class="pm-input" id="pmInput" type="text">
+    <div class="confirm-foot">
+      <button class="mini-btn" id="pmCancel">取消</button>
+      <button class="mini-btn primary" id="pmOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- help modal -->
+<div class="modal-mask" id="helpMask" hidden>
+  <div class="help-modal">
+    <div class="modal-head"><b>使用帮助</b><button class="icon-btn" id="btnCloseHelp">✕</button></div>
+    <div class="help-body">
+      <p class="help-lead">一句话：把 PDF 或图片丢进来，它把字认出来；你在右边核对、补译文，最后导出。</p>
+      <a class="help-shot-a" href="/static/help/help-overview.png?v=20270101z349" data-zoom="/static/help/help-overview.png?v=20270101z349" title="点这里放大看（滚轮缩放）"><img class="help-shot" src="/static/help/help-overview.png?v=20270101z349" alt="界面总览"></a>
+      <p class="help-cap">左边＝文件，中间＝原图和识别出的字，右边＝按钮。</p>
+
+      <h4>1　把文件放进来</h4>
+      <p>点左上蓝色「＋ 新建解析」选文件，或直接把文件拖进窗口。上传后自动识别，右上「队列」能看进度；识别完，左侧文件卡片上会亮一个小绿点。</p>
+
+      <h4>2　翻页看对不对</h4>
+      <p>底部中间填页码、按回车就跳过去。左边是原图，右边是识别出来的文字，一个蓝框对一段。点「缩略图」能一眼看整本。</p>
+      <a class="help-shot-a" href="/static/help/help-view.png?v=20270101z349" data-zoom="/static/help/help-view.png?v=20270101z349" title="点这里放大看（滚轮缩放）"><img class="help-shot" src="/static/help/help-view.png?v=20270101z349" alt="原图与文字对照"></a>
+      <p class="help-cap">原图和文字左右对照，框到哪就看哪一段。</p>
+
+      <h4>3　改错字</h4>
+      <p>点「可编辑」→ 双击错的那段字直接改 → 再点一次「可编辑」变回锁定。改错了点「撤回」，最多能退 100 步。</p>
+
+      <h4>4　译成中文</h4>
+      <p>在英文段落上点「译」，翻好会标「已译」。要把译文集中核对，点「★ 星标」把段落收起来，在清单里逐条看「原文 / 译文 / 术语 / 页码」，全译完再导出。</p>
+      <a class="help-shot-a" href="/static/help/help-star.png?v=20270101z349" data-zoom="/static/help/help-star.png?v=20270101z349" title="点这里放大看（滚轮缩放）"><img class="help-shot" src="/static/help/help-star.png?v=20270101z349" alt="星标清单"></a>
+      <p class="help-cap">星标清单：一条一段，原文、译文、术语、页码都摆在一起；底部「导出星标 PDF」。</p>
+
+      <h4>5　找词</h4>
+      <p>右上「多关键词检索」一个入口管两种范围：顶部左边那个下拉选「当前文件」＝只在这一本书里找；选某个文件夹＝一次找完这个文件夹里的所有书（就是原来的「文件夹检索」）。命中的结果都排成同一套卡片，多本书的会按书分组、组头写书名和条数，底部「导出」时自动合成一个 PDF。</p>
+      <a class="help-shot-a" href="/static/help/help-folder.png?v=20270101z349" data-zoom="/static/help/help-folder.png?v=20270101z349" title="点这里放大看（滚轮缩放）"><img class="help-shot" src="/static/help/help-folder.png?v=20270101z349" alt="多关键词检索的范围下拉"></a>
+      <p class="help-cap">检索窗口顶部：① 选范围（当前文件／未分类／某个文件夹）② 填几个词（用「，」「、」「。」隔开）③ 点「检索」，底部「导出」。</p>
+
+      <h4>6　导出</h4>
+      <p>右上「下载」选格式（Word / Markdown / JSON / ZIP）；星标用「下载星标：原文+识别文字+翻译+术语 PDF」。<b>每次导出都会弹进度条</b>，等它写「已保存到下载文件夹」再走，别重复点。</p>
+      <p>只想留原文做核对、暂时不要译文：检索窗口底部有<b>「导出原文+识别文字 PDF（无译文）」</b>——PDF 只排「① 原文截图 + ② 识别文字」两栏，不翻、不排译文，没译过的条目也能直接出。要四栏齐的完整版就点<b>「导出原文+识别文字+翻译+术语 PDF」</b>；还没核实完译文就想先出稿，用<b>「没核实译文就自动翻译导出（不准确）」</b>，它会先弹警告，译完再导。</p>
+
+      <h4>7　想收工、把显存腾出来</h4>
+      <p>顶栏文件名右边有个「<b>■ 停止飞桨</b>」。点它会中断没跑完的识别、把本地翻译模型从显存卸掉、关掉局域网共享，然后整个界面变灰不能点；窗口里只剩一个「▶ 重新启动飞桨」，点它就把服务拉回来，5 秒后自动关窗、界面恢复。<br>本地翻译模型不会跟着启动，要等你第一次点翻译（且引擎选的是本地 Hy-MT3）才挂进显存，挂好后会提示「本地翻译模型已挂载」。</p>
+
+      <h4>8　卡住了怎么办</h4>
+      <p>① 先按 F5 刷新一次；② 还不行，新开一个标签页打开 <span class="mono">http://127.0.0.1:7860/api/selftest</span>，红色那几行就是问题；③ 把红色部分截图发我。</p>
+    </div>
+  </div>
+</div>
+
+<!-- about modal -->
+<div class="modal-mask" id="aboutMask" hidden>
+  <div class="help-modal">
+    <div class="modal-head"><b>本地部署信息</b><button class="icon-btn" id="btnCloseAbout">✕</button></div>
+    <div class="help-body">
+      <p>本工作台在你的本机运行，所有上传文件与解析结果只保存在本地磁盘，不会上传到任何服务器。</p>
+      <p id="aboutEnv">模型：PaddleOCR-VL-1.8（0.9B）· 版面模型 PP-DocLayoutV4</p>
+      <p id="aboutPaths"></p>
+      <p>本机地址：<span class="mono" id="aboutUrl"></span></p>
+      <p id="aboutLan"></p>
+    </div>
+  </div>
+</div>
+
+<!-- donate modal -->
+<div class="modal-mask" id="donateMask" hidden>
+  <div class="help-modal donate-modal">
+    <div class="modal-head"><b>☕ 请我喝一杯咖啡</b><button class="icon-btn" id="btnCloseDonate">✕</button></div>
+    <div class="help-body donate-body">
+      <p class="donate-lead">这个工具不收费、不上传文件、没有广告。功能是晚上和周末一点点写出来的，改一版经常要折腾到半夜。</p>
+      <p class="donate-lead">如果它替你省下了翻几百页、校对到眼睛酸的时间，可以请我喝一杯咖啡 —— <b>金额随意，一杯拿铁就够</b>。不请也完全不影响使用，所有功能永久免费。</p>
+      <div class="donate-qr-wrap">
+        <a href="/static/donate/alipay.png?v=20270101z349" data-zoom="/static/donate/alipay.png?v=20270101z349" title="点这里放大扫码（滚轮缩放）">
+          <img class="donate-qr" src="/static/donate/alipay.png?v=20270101z349" alt="支付宝收款二维码">
+        </a>
+        <div class="donate-qr-cap">支付宝扫一扫 · 金额你定</div>
+      </div>
+      <p class="donate-note">打赏只是鼓励，<b>不会换来更快的修复或功能排序</b>。有 bug 或者想要新功能，还是到 <a href="https://github.com/wangzhpei/PaddleOCR-VL-WebUI" target="_blank" rel="noopener">GitHub 提 Issue</a>，我一样会看、会改。</p>
+      <div class="donate-foot">
+        <a class="donate-gh" href="https://github.com/wangzhpei/PaddleOCR-VL-WebUI" target="_blank" rel="noopener">去 GitHub 看看 →</a>
+        <button class="mini-btn primary" id="btnDonateDone">完成</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- download menu -->
+<div class="dl-menu" id="dlMenu" hidden>
+  <div data-fmt="md">下载 Markdown (.md)</div>
+  <div data-fmt="mdzip">下载 Markdown + 图片 (.zip)</div>
+  <div data-fmt="docx">下载 Word (.docx)</div>
+  <div data-fmt="zip">打包下载 ZIP（含图片）</div>
+  <div data-fmt="star" title="星标 PDF：每条 ① 原文截图 ② 识别文字 ③ 翻译 ④ 术语与页码；英文条目必须全部手动翻译完成才能导出">下载星标内容（原文+识别文字+翻译+术语 PDF）</div>
+  <div class="dl-sep"></div>
+  <div data-act="folder">打开输出文件夹</div>
+</div>
+
+<!-- per-file context menu -->
+<div class="file-menu" id="fileMenu" hidden></div>
+
+<!-- 右键菜单：只留一个「使用帮助」 -->
+<div class="ctx-menu" id="ctxMenu" hidden>
+  <div class="ctx-item" data-act="help"><span class="ctx-ico">❔</span>使用帮助</div>
+</div>
+
+<!-- drag overlay -->
+<div class="drag-overlay" id="dragOverlay" hidden><div>松开鼠标，上传并解析文件</div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="/static/app.js?v=20270110h4"></script>
+
+<!-- 大图查看器（图片汇集里点图打开） -->
+<div class="iv-mask" id="imgView" hidden>
+  <div class="iv-bar">
+    <span class="iv-name" id="ivName">—</span>
+    <span class="iv-hint">点图片或空白处关闭 · 滚轮缩放 · 拖动平移 · 双击 1:1 · 键盘 + − 0 1 L R · 在图片汇集里转动会自动保存</span>
+    <div class="iv-tools">
+      <button class="mini-btn" id="ivZoomOut" title="缩小（-）">−</button>
+      <span class="iv-pct" id="ivPct">100%</span>
+      <button class="mini-btn" id="ivZoomIn" title="放大（+）">＋</button>
+      <button class="mini-btn" id="ivFit" title="适应窗口（0）">适应</button>
+      <button class="mini-btn" id="ivOne" title="原始像素大小（1）">1:1</button>
+      <button class="mini-btn" id="ivRotL" title="左转 90°（L）">↺ 左转</button>
+      <button class="mini-btn" id="ivRotR" title="右转 90°（R）">↻ 右转</button>
+      <button class="mini-btn" id="ivReset" title="复位（回到适应窗口）">复位</button>
+      <button class="icon-btn" id="ivClose" title="关闭（Esc）">✕</button>
+    </div>
+  </div>
+  <div class="iv-stage" id="ivStage">
+    <img id="ivImg" alt="" draggable="false">
+  </div>
+</div>
+
+<!-- 旋转当前页：主视图与校对中心共用的下拉菜单 -->
+<div class="rot-menu" id="pageRotMenu" hidden>
+  <div class="rot-item" data-rot="90">转到 90°</div>
+  <div class="rot-item" data-rot="180">转到 180°（倒页正过来）</div>
+  <div class="rot-item" data-rot="270">转到 270°</div>
+  <div class="rot-item" data-rot="ask">任意度数…</div>
+  <div class="rot-item rot-reset" data-rot="reset">重置旋转（回到 0°）</div>
+</div>
+</body>
+</html>

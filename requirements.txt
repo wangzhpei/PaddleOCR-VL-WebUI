@@ -1,0 +1,45 @@
+# PaddleOCR-VL WebUI - direct dependencies
+# Reference machine: Windows 11, Python 3.11.6 (64-bit), NVIDIA RTX 5060 Ti 16GB
+#
+# IMPORTANT: install the GPU build of PaddlePaddle FIRST, from the official
+# wizard (https://www.paddlepaddle.org.cn/install/quick), because it is served
+# from Paddle's own index and must match your NVIDIA driver.
+# Then run:  .venv\Scripts\python.exe -m pip install -r requirements.txt
+#
+# Easiest path: double-click install.bat -- it creates the venv, detects your
+# CUDA version, installs everything and verifies the result.
+#
+# paddlepaddle-gpu==3.2.1   <- install via the wizard or install.bat, not from this file
+
+paddleocr==3.8.0
+paddlex==3.8.0
+# ---------------------------------------------------------------------------
+# paddlex 的 ocr extra：PaddleOCR-VL 管线类上挂着 @pipeline_requires_extra("ocr")，
+# 这 11 个包缺任何一个，建流水线时都会抛 DependencyError，而 paddleocr 会把它
+# 包成一句笼统的 “A dependency error occurred during pipeline creation”，
+# 前端只看到这句话，根本不知道缺什么。所以必须显式钉死在这里。
+# 版本取自参考机上实测通过（is_extra_available("ocr") == True）的那一套。
+beautifulsoup4==4.15.0
+einops==0.8.2
+ftfy==6.3.1
+latex2mathml==3.81.1
+premailer==3.10.0
+regex==2026.12.10
+scikit-learn==1.9.1
+scipy==1.17.1
+sentencepiece==0.2.2
+tiktoken==0.14.0
+tokenizers==0.23.3
+Flask==3.1.3
+Markdown==3.11.4
+python-docx==1.2.0
+openpyxl==3.1.5
+pypdfium2==5.15.2
+opencc-python-reimplemented==0.1.7
+reportlab==5.2.0
+pillow==13.0.0
+numpy==2.3.5
+opencv-contrib-python==4.10.0.84
+# torch is required: paddlex → modelscope imports it at module load. The plain
+# PyPI wheel (CPU) is enough and must be imported BEFORE paddle (see app.py).
+torch==2.16.0
