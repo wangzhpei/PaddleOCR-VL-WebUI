@@ -4,7 +4,7 @@
 
 Drop in a PDF and this tool recognizes the text, translates it, and puts everything you need in one local webpage: comparing against the original page while fixing typos, searching keywords, bookmarking favorite passages, and exporting finished documents—without hopping between five different programs.
 
-> Local recognition and local translation run entirely on your own computer. Your books, archives, and papers are not uploaded to someone else's server.
+> When using local recognition and local translation, everything runs on your own computer and your books, archives, and papers are not uploaded to any server. If you choose online recognition or online translation, the relevant pages or text are sent to the provider you selected.
 >
 > An independent third-party tool. Not an official PaddleOCR product, and not affiliated with Baidu or the PaddlePaddle team.
 
@@ -26,7 +26,9 @@ Drop in a PDF and this tool recognizes the text, translates it, and puts everyth
 
 **What you need**
 - Windows 10 or 11 (64-bit) and about **15 GB** of free disk space.
-- **An NVIDIA GPU is best** (8 GB+ VRAM recommended; 4 GB also works). **No NVIDIA GPU? No problem**—switch recognition to online PaddleOCR-VL-1.8 and enter a Baidu Access Token (see FAQ below).
+- **For local recognition**: an **NVIDIA GPU with at least 8 GB of VRAM** is required (8 GB is the minimum—below 8 GB local recognition cannot run).
+- **No NVIDIA GPU (or under 8 GB VRAM)**: local recognition cannot run, but **online recognition works**—select **Online · PaddleOCR-VL-1.8** in **Settings** and enter a Baidu Access Token. All other features work normally (see FAQ below).
+- **Translation works with or without a GPU**: you can use local translation (model runs on your PC) or online translation (your own translation API key), and switch anytime in **Settings**.
 
 ## Everyday tasks: where to click
 
@@ -59,11 +61,13 @@ The top bar has buttons for Help, Multi-keyword search, Review center, Image gal
 **Dependency download is slow or drops halfway?**
 Run `一键启动.bat` again first (completed steps are skipped). If it keeps stalling on the same mirror, Shift-right-click empty space in the folder → open PowerShell/Terminal there and run `cmd /c "install.bat intl"` (overseas) or `cmd /c "install.bat cn"` (mainland China) to pick sources for that region. You can also delete `net.env` in the folder and rerun to re-test sources.
 
-**No NVIDIA GPU, or an AMD GPU?**
-You can still use everything: in **Settings** (top right), set the recognition engine to **Online · PaddleOCR-VL-1.8** and enter a PaddleOCR Access Token (free from Baidu AI Studio; the Settings panel includes the link). Each model includes 20,000 pages per day free. Add your own Baidu / DeepL / Google / OpenAI-compatible key for translation. Local GPU recognition only runs on NVIDIA cards—on a machine without one, the program tells you clearly and stops instead of struggling on CPU.
+**No NVIDIA GPU, an AMD GPU, or less than 8 GB VRAM?**
+Local recognition cannot run (it requires an NVIDIA GPU with 8 GB+ VRAM), but **online recognition works fine**: in **Settings** (top right), set the recognition engine to **Online · PaddleOCR-VL-1.8** and enter a PaddleOCR Access Token (free from Baidu AI Studio; the Settings panel includes the link—20,000 pages per model per day free). Proofreading, search, stars, and export all work as usual.
+
+**Translation can be local or online**: the local translation model runs on your PC at no per-page cost, or you can enter your own Baidu / DeepL / Google / OpenAI-compatible API key for online translation. Switch between them in **Settings**—independent of which recognition engine you use.
 
 **Out of memory (CUDA out of memory)?**
-Close other GPU-heavy apps first. In Settings, lower max image pixels, or turn off optional table/seal recognition.
+Local recognition requires at least 8 GB of VRAM. If your GPU is around 8 GB and other apps are using VRAM, close GPU-heavy programs and try again. If your GPU has less than 8 GB VRAM in total, local recognition cannot run—switch recognition to **Online · PaddleOCR-VL-1.8**; you can still choose local or online translation.
 
 **Antivirus warning?**
 The package bundles a local runtime and a local translation engine, which some antivirus tools flag. Add the entire extracted folder to your antivirus allowlist, then double-click `一键启动.bat` again.
