@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PaddleOCR-VL 本地解析工作台</title>
-<link rel="stylesheet" href="/static/style.css?v=20270110h4">
+<link rel="stylesheet" href="/static/style.css?v=20270110h6">
 <style>html.i18n-wait body{visibility:hidden}</style>
 <script>document.documentElement.classList.add('i18n-wait');</script>
-<script src="/static/i18n.js?v=20270110h4"></script>
+<script src="/static/i18n.js?v=20270110h6"></script>
 </head>
 <body>
 
@@ -335,7 +335,7 @@
         <input class="set-input" id="setTranslateGkey" type="text" placeholder="AIza… 云翻译 v2">
         <a class="mini-btn key-link" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener" title="打开 Google Cloud 凭据页（需先启用 Cloud Translation API）">获取 ↗</a>
       </div>
-      <div class="set-sep"><b>通用</b><em>接口地址 / 模型名 / 双语开关</em></div>
+      <div class="set-sep"><b>通用</b><em>接口地址 / 模型名</em></div>
       <div class="set-row keyrow"><span>网络代理</span>
         <input class="set-input" id="setProxy" type="text" placeholder="留空=跟随系统代理；off=直连；或 http://127.0.0.1:7897">
         <button class="mini-btn" id="btnNetCheck" title="按当前设置探测 Google / DeepL / 百度 是否连得上，不耗额度">测试连通</button>
@@ -343,11 +343,6 @@
       <div class="net-check-note" id="netCheckNote" hidden></div>
       <label class="set-row"><span>接口地址</span><input class="set-input" id="setTranslateBase" type="text" placeholder="可留空；用反代或自建时再填"></label>
       <label class="set-row"><span>模型名</span><input class="set-input" id="setTranslateModel" type="text" placeholder="可留空，默认 gpt-4o-mini"></label>
-      <label class="set-row"><span>译文附英文原名 <i>霞浦（Xiapu）</i></span><input type="checkbox" id="setBilingual"></label>
-      <div class="set-actions">
-        <button class="mini-btn" id="btnGlossary" title="打开校对工具里的术语库">去校对工具改术语</button>
-        <b id="glCount" class="gl-count">0 条</b>
-      </div>
       <div class="set-note">译文只有一份缓存：不管手动点译、全文翻译还是导出时自动译，译过的块直接复用，不会再花一次钱；想换一版点「重新翻译」。术语库一改，命中它的旧译文会弹窗问你要不要按新术语重译（仅此文档 / 全部文档 / 取消更新）。本地 Hy-MT3 完全离线、不吃额度（1.8B 快、7B 准），首次加载要十几秒。</div>
     </div>
     <div class="set-group">
@@ -601,6 +596,10 @@
     <div class="tg-body">
       <!-- 术语库 -->
       <div class="tg-pane" data-p="terms">
+        <div class="gl-bi-bar">
+          <label class="gl-bi-label"><input type="checkbox" id="tgBilingual"> <b>译文附英文原名</b> <span>霞浦（Xiapu）</span></label>
+          <span class="gl-bi-tip" id="tgBiTip">勾选或取消后设置立即生效；可选择是否同步更新当前文档所有已翻译内容（只改格式，不重翻）</span>
+        </div>
         <div class="tg-row">
           <textarea id="tgTerms" spellcheck="false"
             placeholder="换行、英文分号 ; 或中文分号 ；、逗号都算分隔符，随便怎么排都行，例如：&#10;张三; 李四&#10;王五&#10;赵六，某某县志"></textarea>
@@ -1129,7 +1128,7 @@
 <div class="drag-overlay" id="dragOverlay" hidden><div>松开鼠标，上传并解析文件</div></div>
 <div class="toast" id="toast" hidden></div>
 
-<script src="/static/app.js?v=20270110h4"></script>
+<script src="/static/app.js?v=20270110h6"></script>
 
 <!-- 大图查看器（图片汇集里点图打开） -->
 <div class="iv-mask" id="imgView" hidden>

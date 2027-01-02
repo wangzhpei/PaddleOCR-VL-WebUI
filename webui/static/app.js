@@ -4932,8 +4932,31 @@ function highlightByBbox(bbox, fromBox, bid, text) {
 }
 
 /* ---------------- 精确「定位到块」：滚到块居中 + 蓝框 10 秒自动消失（星标/检索/校对中心共用） ---------------- */
-const LOC10 = { timer: null, subTimers: [], els: [] };
+const LOC10 = { timer: null, subTimers: [], els: [], gen: 0 };
+const LOC_OV_SEL = '.modal-mask, .drawer-mask, .power-mask, .iv-mask, .drawer, #imgView';
+function _anyOverlayOpen() {
+  for (const el of document.querySelectorAll(LOC_OV_SEL)) {
+    if (el && !el.hidden) return true;
+  }
+  return false;
+}
+function _initLoc10OverlayGuard() {
+  if (!document.body || _initLoc10OverlayGuard.done) return;
+  _initLoc10OverlayGuard.done = true;
+  /* MutationObserver 在浏览器绘制前同步微任务执行：窗口刚打开的那一帧就清掉蓝框，不会闪一下再留一会儿 */
+  const mo = new MutationObserver(muts => {
+    if (!LOC10.timer && !(LOC10.els && LOC10.els.length) && !(state.hl && state.hl.__loc10)) return;
+    for (const m of muts) {
+      const el = m.target;
+      if (el && !el.hidden && el.matches && el.matches(LOC_OV_SEL)) { clearLoc10(true); break; }
+    }
+  });
+  mo.observe(document.body, { attributes: true, attributeFilter: ['hidden'], subtree: true });
+}
+if (document.body) _initLoc10OverlayGuard();
+else document.addEventListener('DOMContentLoaded', _initLoc10OverlayGuard);
 function clearLoc10(clearHl) {
+  LOC10.gen++;   /* 让还在 await 的定位流程与补刷定时器全部失效 */
   if (LOC10.timer) { clearTimeout(LOC10.timer); LOC10.timer = null; }
   LOC10.subTimers.forEach(t => clearTimeout(t)); LOC10.subTimers = [];
   (LOC10.els || []).forEach(el => el.classList.remove('loc-blue10'));
@@ -4977,9 +5000,11 @@ async function locateBlockMain(pg, bid, text, bboxHint, holdMs) {
   pg = Math.max(0, +pg || 0);
   bid = (bid === undefined || bid === null) ? '' : String(bid);
   clearLoc10(true);
+  const myGen = LOC10.gen;
+  const staleRun = () => myGen !== LOC10.gen || _anyOverlayOpen();
   /* 刚跨文件 selectFile 完若结果还没落进 state，稍等它回来 */
   for (let i = 0; i < 20 && !state.result; i++) await new Promise(r => setTimeout(r, 100));
-  if (!state.result) return false;
+  if (!state.result || staleRun()) { if (_anyOverlayOpen() && myGen === LOC10.gen) clearLoc10(true); return false; }
   pg = Math.min((state.result.pages || []).length - 1, pg);
   /* 必须落在「解析结果」块列表页签，.rblock 块节点才会画出来 */
   if (state.tab !== 'render') {
@@ -4987,6 +5012,7 @@ async function locateBlockMain(pg, bid, text, bboxHint, holdMs) {
     if (rt) rt.click(); else { state.tab = 'render'; renderResultTab(); }
   }
   await gotoPage(pg, true);   /* keepQuery=true：同一页也重画，且不被搜索高亮抢走滚动 */
+  if (staleRun()) { if (myGen === LOC10.gen && _anyOverlayOpen()) clearLoc10(true); return false; }
   const cur = currentPage() || {};
   const blk = (cur.blocks || []).find(b => String(b.id) === bid);
   if (blk && !text) text = String(blk.content || '').slice(0, 60);
@@ -5000,6 +5026,7 @@ async function locateBlockMain(pg, bid, text, bboxHint, holdMs) {
   }
   state.hl = { bbox: bb, bid: bid, text: text || '', __loc10: true };
   const paintPass = () => {
+    if (staleRun()) { if (myGen === LOC10.gen) clearLoc10(true); return { rb: [], lb: [] }; }
     const f = _locFindEls(bid, bb, text);
     f.rb.forEach(el => { el.hidden = false; el.classList.add('active'); el.classList.add('loc-blue10'); });
     f.lb.forEach(el => { el.classList.add('active'); el.classList.add('loc-blue10'); });
@@ -5009,22 +5036,23 @@ async function locateBlockMain(pg, bid, text, bboxHint, holdMs) {
   let f = paintPass();
   if (!f.rb.length && !f.lb.length) {
     await new Promise(r => setTimeout(r, 150));
+    if (myGen !== LOC10.gen) return false;
     f = paintPass();
   }
   /* 左右两栏各自的滚动容器互不干扰：右边块列表和左边原图框都居中到这一块 */
   _locCenterIn(f.rb[0]); _locCenterIn(f.lb[0]);
   [120, 420].forEach(ms => {
     LOC10.subTimers.push(setTimeout(() => {
-      if (!state.hl || !state.hl.__loc10) return;
+      if (myGen !== LOC10.gen || !state.hl || !state.hl.__loc10 || _anyOverlayOpen()) return;
       const f2 = paintPass();
       _locCenterIn(f2.rb[0]); _locCenterIn(f2.lb[0]);
     }, ms));
   });
   /* 850ms 那次只补蓝框不拽滚动（避免打断用户已经开始的手动翻看） */
   LOC10.subTimers.push(setTimeout(() => {
-    if (state.hl && state.hl.__loc10) paintPass();
+    if (myGen === LOC10.gen && state.hl && state.hl.__loc10 && !_anyOverlayOpen()) paintPass();
   }, 850));
-  LOC10.timer = setTimeout(() => clearLoc10(true), holdMs);
+  LOC10.timer = setTimeout(() => { if (myGen === LOC10.gen) clearLoc10(true); }, holdMs);
   return !!(f.rb.length || f.lb.length);
 }
 async function gotoPage(idx, keepQuery) {   /* async：调用处会用 .then() 等渲染完再高亮 */
@@ -5632,7 +5660,7 @@ const SET_MAP = {
   translate_engine: '#setTranslateEngine', translate_key: '#setTranslateKey',
   translate_bkey: '#setTranslateBkey', translate_gkey: '#setTranslateGkey',
   translate_appid: '#setTranslateAppid', translate_base: '#setTranslateBase',
-  translate_model: '#setTranslateModel', translate_bilingual: '#setBilingual',
+  translate_model: '#setTranslateModel',
   tr_from: '#setTrFrom', tr_to: '#setTrTo',
   hymt_model: '#setHymtModel',
   proxy: '#setProxy',
@@ -7466,12 +7494,91 @@ function tgShow(tab) {
   TG.tab = tab;
   $$('.tg-tab').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
   $$('.tg-pane').forEach(p => { p.hidden = p.dataset.p !== tab; });
-  if (tab === 'terms') tgLoadTerms();
+  if (tab === 'terms') { tgLoadTerms(); tgBiSyncUI(); }
   else if (tab === 'noise') tgLoadNoise();
   else if (tab === 'hist') tgLoadHist();
   else if (tab === 'table') tgLoadTableList();
   else if (tab === 'xl') tgLoadXl();
 }
+
+/* ---- 术语库里的「译文附英文原名」：设置立即保存；勾选/取消后弹窗问是否同步当前文档已译内容 ----
+   同步只改「（英文）」格式本身，不重新调翻译引擎、不花在线额度。 */
+function tgBiSyncUI() {
+  const cb = $('#tgBilingual');
+  if (!cb || cb.disabled) return;
+  cb.checked = !!(state.settings && state.settings.translate_bilingual);
+}
+
+async function tgBiToggle(want) {
+  const cb = $('#tgBilingual'), tip = $('#tgBiTip');
+  const prev = !!(state.settings && state.settings.translate_bilingual);
+  if (want === prev) return;
+  const fid = state.current || '';
+  if (cb) { cb.disabled = true; cb.checked = want; }
+  if (tip) tip.textContent = '正在保存设置…';
+  let r = null;
+  try {
+    r = await api('/api/translate/bilingual', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bilingual: want, file: fid, apply_file: false })
+    });
+  } catch (e) {
+    if (cb) cb.checked = prev;
+    toast('保存失败：' + (e.message || ''), 4000);
+  }
+  if (!r || !r.ok) {
+    if (tip) tip.textContent = '保存失败，已恢复原状态';
+    if (cb) cb.disabled = false;
+    return;
+  }
+  if (r.settings) state.settings = r.settings; else state.settings.translate_bilingual = want;
+  const label = want ? '已开启「译文附英文原名」' : '已关闭「译文附英文原名」';
+  const tipDef = '勾选或取消后设置立即生效；可选择是否同步更新当前文档所有已翻译内容（只改格式，不重翻）';
+  const n = (r.translated | 0);
+  if (cb) cb.disabled = false;
+  if (tip) tip.textContent = tipDef;
+
+  if (!fid || !n) {
+    toast(label + '（当前文档暂无已译内容，之后的翻译生效）', 3600);
+    return;
+  }
+  const bookName = ((state.files || []).find(x => x.id === fid) || {}).name || fid;
+  const pick = await askChoose({
+    title: label + ' · 要同步旧译文吗？',
+    text: '设置已保存。当前文档《' + esc(String(bookName).replace(/\.pdf$/i, '')) + '》已有 <b>' + n + '</b> 处翻译。'
+      + '<br>选「同步更新」会把这些已译内容里的术语/专名统一' + (want ? '补上' : '去掉') + '英文原名——直接改现有译文格式，'
+      + '<b>不重新调用引擎、不花在线额度</b>，也不影响已核实的标记。'
+      + '<br>选「暂不同步」则只改设置，现有旧译文保持原样，以后新翻的按新设置来。',
+    choices: [
+      { key: 'file', label: '同步更新当前文档（' + n + ' 处）', cls: 'primary', title: '立即把当前文档所有已译内容更新为当前格式' },
+      { key: 'keep', label: '暂不同步（只改设置）', cls: '', title: '保留现有已译内容原样，只对以后的新翻译生效' },
+    ]
+  });
+  if (pick !== 'file') {
+    toast(label + '：本次未同步旧译文，只对新翻译生效', 4000);
+    return;
+  }
+
+  if (cb) cb.disabled = true;
+  if (tip) tip.textContent = '正在同步更新当前文档已译内容（只改格式，不重翻）…';
+  try {
+    const d = await api('/api/translate/bilingual', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bilingual: want, file: fid, apply_file: true })
+    });
+    await trSyncRefresh();
+    toast('已同步更新当前文档 ' + ((d && d.updated) | 0) + ' 处译文（未重新调用翻译）', 4200);
+  } catch (e) {
+    toast('同步失败：' + (e.message || '') + '（设置本身已保存）', 5000);
+  } finally {
+    if (cb) cb.disabled = false;
+    if (tip) tip.textContent = tipDef;
+  }
+}
+(function bindTgBi() {
+  const cb = $('#tgBilingual');
+  if (cb) cb.addEventListener('change', function () { tgBiToggle(!!cb.checked); });
+})();
 
 /* -------- 跨页续接：阈值 + 一键接上强证据 -------- */
 async function tgLoadXl() {
@@ -9195,7 +9302,6 @@ function bindTools() {
     if (prev) prev.disabled = GLS.page <= 0;
     if (next) next.disabled = GLS.page >= pages - 1;
     if ($('#glStat')) $('#glStat').textContent = list.length + ' 条' + (kw ? '（筛选中）' : '');
-    if ($('#glCount')) $('#glCount').textContent = (GLS.entries.length + (GLS.enOnly || []).length) + ' 条';
   }
 
   async function glAdd() {
@@ -9312,12 +9418,6 @@ function bindTools() {
   }
 
   (function bindTrUI() {
-    if ($('#btnGlossary')) $('#btnGlossary').onclick = function () {
-      $('#drawer').hidden = true;
-      $('#drawerMask').hidden = true;
-      if (tgOpen('terms', { noFile: true }) === false) return;
-      glLoad();
-    };
             if ($('#btnGlAdd')) $('#btnGlAdd').onclick = glAdd;
     if ($('#glSearch')) $('#glSearch').oninput = function () { GLS.page = 0; glRender(); };
     if ($('#glPrev')) $('#glPrev').onclick = function () { if (GLS.page > 0) { GLS.page--; glRender(); } };
@@ -9357,7 +9457,7 @@ function bindTools() {
     if ($('#glEn')) $('#glEn').onkeydown = function (e) {
       if (e.key === 'Enter') { e.preventDefault(); glAdd(); }
     };
-    glLoad();  /* 进页面就把条数填进设置面板，省得显示 0 条 */
+    glLoad();  /* 进页面先载一次术语表缓存（正文/译文加粗等共用） */
   })();
 })();
 

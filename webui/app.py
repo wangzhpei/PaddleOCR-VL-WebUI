@@ -7795,6 +7795,307 @@ def api_translate():
     return jsonify(_stamp_in_glossary(out))
 
 
+# ---------------------------------------------------- 「译文附英文原名」开关与已译缓存就地同步
+TR_BI_LOCK = threading.Lock()
+
+
+def _tr_bi_pre_rules():
+    """术语库里所有双语条目预编译一次，整本书的段落共用，避免逐块重复编译正则。"""
+    rules = []
+    for e in (load_glossary().get("entries") or []):
+        z = str(e.get("zh") or "").strip()
+        vs = [str(v or "").strip() for v in (e.get("en") or []) if str(v or "").strip()]
+        if not z or not vs:
+            continue
+        pats = []
+        for v in vs:
+            pt = gloss_flex_pattern(v)
+            if not pt:
+                continue
+            try:
+                pats.append(re.compile(pt, re.I))
+            except Exception:
+                pass
+        if pats:
+            rules.append((z, pats))
+    rules.sort(key=lambda x: -len(x[0]))
+    return rules
+
+
+def _tr_bi_smap(d):
+    """从缓存自带的 terms / names 整理「中文名 -> 英文写法小写集合」，用于精准去掉附注括号。"""
+    smap = {}
+
+    def _add(z, ens):
+        z = str(z or "").strip()
+        if not z:
+            return
+        vs = ens if isinstance(ens, (list, tuple)) else [ens]
+        s = smap.setdefault(z, set())
+        for v in vs:
+            v = str(v or "").strip()
+            if v:
+                s.add(v.lower())
+
+    for t in (d.get("terms") or []):
+        if isinstance(t, dict):
+            _add(t.get("zh"), t.get("en"))
+    for n in (d.get("names") or []):
+        if isinstance(n, dict):
+            _add(n.get("zh"), n.get("en"))
+    return smap
+
+
+def _tr_bi_fmt(s, src_text, smap, blk_add_rules, auto_names, bilingual):
+    """只改「中文（英文）」格式本身：不调翻译引擎、不改句子的其他部分。"""
+    s = str(s or "")
+    if not s:
+        return s
+    src_l = str(src_text or "").lower()
+    if not bilingual:
+        for z in sorted(smap.keys(), key=lambda x: -len(x)):
+            allowed = smap[z]
+            pat = re.compile(re.escape(z) + r"[（(]([^（）()\n]{1,160})[）)]")
+
+            def _rep(m, allowed=allowed, z=z):
+                inner = m.group(1).strip()
+                il = inner.lower()
+                if il in allowed:
+                    return z
+                if inner and il in src_l and re.search(r"[A-Za-z]", inner) and not re.search("[" + CJK + r"]", inner):
+                    return z
+                return m.group(0)
+
+            s = pat.sub(_rep, s)
+        return s
+    holders = []
+
+    def _put_tag(out, z, en_m):
+        if not z or not en_m:
+            return out
+        tagged = "%s（%s）" % (z, en_m)
+        pat = re.compile(r"(?<![（(])" + re.escape(z) + r"(?![（(])")
+        holder = "\x01%d\x01" % len(holders)
+        new_out, n = pat.subn(lambda _m: holder, out, count=1)
+        if n:
+            holders.append(tagged)
+            return new_out
+        return out
+
+    for z, en_m in (blk_add_rules or []):
+        s = _put_tag(s, z, en_m)
+    for en, z in (auto_names or []):
+        if en and en.lower() in src_l:
+            s = _put_tag(s, z, en)
+    for i, t in enumerate(holders):
+        s = s.replace("\x01%d\x01" % i, t)
+    return s
+
+
+def _tr_bi_body_text(data, fid, pg, bid):
+    """与 _tr_one 完全一致地拼出送模型的正文（跨页块用拼接后的整句算指纹）。"""
+    pages = data.get("pages") or []
+    if pg < 0 or pg >= len(pages):
+        return ""
+    blk = next((b for b in (pages[pg].get("blocks") or []) if str(b.get("id")) == str(bid)), None)
+    text = str((blk or {}).get("content") or "").strip()
+    if not text:
+        return ""
+    role, link = _xl_role(fid, pg, bid)
+    tail_text, head_text, xl = text, "", False
+    if role == "tail":
+        other = _xl_text_of(data, int(link.get("to_page") or 0), str(link.get("to_bid")))
+        if other:
+            tail_text, head_text, xl = text, other, True
+    elif role == "head":
+        other = _xl_text_of(data, int(link.get("from_page") or 0), str(link.get("from_bid")))
+        if other:
+            tail_text, head_text, xl = other, text, True
+    return _xl_join(tail_text, head_text) if xl else text
+
+
+def _tr_bi_translated_count(fid):
+    """当前文档已有译文的块数（按块去重，跨页共用缓存的不重复算）。"""
+    if not fid:
+        return 0
+    seen = set()
+    for f in _tr_cache_files(fid):
+        try:
+            j = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(j, dict) or j.get("no_tr") or not str(j.get("zh") or "").strip():
+            continue
+        seen.add((str(j.get("page")), str(j.get("block"))))
+    return len(seen)
+
+
+def _tr_bi_tk_for_file(f, body_text, cfg_base, d):
+    """按缓存文件所属引擎计算指纹（_tr_tkey 公式保持不变，旧缓存指纹原样兼容）。"""
+    m = re.match(r"^p\d+_.+_([^_]+)_v\d+\.json$", f.name)
+    engtag = m.group(1) if m else str(d.get("engine") or cfg_base.get("engine") or "")
+    cfg_f = dict(cfg_base)
+    if engtag.startswith("hymt-"):
+        cfg_f["engine"] = "hymt"
+        cfg_f["hymt_model"] = engtag[5:]
+    elif engtag:
+        cfg_f["engine"] = engtag
+    return _tr_tkey(body_text, cfg_f)
+
+
+def _tr_bi_retag_all_tk(bilingual, old_bilingual=None):
+    """切换 bilingual 设置时，把原本有效的译文缓存 tk 字段重登记为新开关对应的值。
+    只改 tk 字段、不动 zh 译文内容：这样「暂不同步」的旧译文不会被误判过期而藏起来或重翻，
+    其他文档的缓存也照常有效。原本就因改术语过期的缓存保持原 tk，术语重译提醒不受影响。"""
+    cfg_base = _tr_cfg()
+    cfg_prev = dict(cfg_base)
+    cfg_base["bilingual"] = bool(bilingual)
+    cfg_prev["bilingual"] = bool(bilingual if old_bilingual is None else old_bilingual)
+    seen = set()
+    try:
+        items = load_index()
+    except Exception:
+        items = []
+    for it in items:
+        fid = str((it or {}).get("id") or "").strip()
+        if not fid or fid in seen:
+            continue
+        seen.add(fid)
+        try:
+            data = _tr_result(fid) or {}
+        except Exception:
+            continue
+        if not (data.get("pages") or []):
+            continue
+        body_cache = {}
+        for f in _tr_cache_files(fid):
+            try:
+                d = json.loads(f.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            if not isinstance(d, dict) or d.get("no_tr") or not str(d.get("zh") or "").strip():
+                continue
+            try:
+                pg = int(d.get("page"))
+            except Exception:
+                continue
+            bkey = (pg, str(d.get("block")))
+            if bkey not in body_cache:
+                body_cache[bkey] = _tr_bi_body_text(data, fid, bkey[0], bkey[1])
+            body_text = body_cache[bkey]
+            if not body_text:
+                continue
+            try:
+                if _tr_stale(d, body_text, cfg_prev):
+                    continue          # 本来就是旧术语译文：保留原 tk，继续提示重译
+                new_tk = _tr_bi_tk_for_file(f, body_text, cfg_base, d)
+                if d.get("tk") != new_tk:
+                    d["tk"] = new_tk
+                    f.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
+            except Exception:
+                continue
+
+
+def _tr_bi_apply_file(fid, bilingual):
+    """把当前文档所有已翻译的缓存直接改成/去掉「（英文原名）」，并刷新术语指纹 tk。
+    不调用任何翻译引擎：不花在线额度、不覆盖句子内容；返回更新的块数。"""
+    data = _tr_result(fid) or {}
+    pages = data.get("pages") or []
+    if not pages:
+        return 0
+    gloss_pre = _tr_bi_pre_rules()
+    cfg_base = _tr_cfg()
+    cfg_base["bilingual"] = bool(bilingual)
+    body_cache = {}
+    ctx_cache = {}
+    updated_keys = set()
+    for f in _tr_cache_files(fid):
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(d, dict) or d.get("no_tr") or not str(d.get("zh") or "").strip():
+            continue
+        try:
+            pg = int(d.get("page"))
+        except Exception:
+            continue
+        bid = str(d.get("block"))
+        bkey = (pg, bid)
+        if bkey not in body_cache:
+            body_cache[bkey] = _tr_bi_body_text(data, fid, pg, bid)
+        body_text = body_cache[bkey]
+        if not body_text:
+            continue
+        if bkey not in ctx_cache:
+            add_rules = []
+            for z, pats in gloss_pre:
+                found = []
+                for p in pats:
+                    m = p.search(body_text)
+                    if m:
+                        found.append((m.start(), -len(m.group(0)), m.group(0)))
+                if found:
+                    found.sort()
+                    # 用原文里实际出现的那个英文写法（大小写/连字符照原文，如 Xiapu 而不是词库别名 xia pu）
+                    add_rules.append((z, found[0][2]))
+            ctx_cache[bkey] = add_rules
+        smap = _tr_bi_smap(d)
+        auto_names = []
+        for n in (d.get("names") or []):
+            if isinstance(n, dict) and not n.get("in_glossary") and n.get("en") and n.get("zh"):
+                auto_names.append((str(n.get("en")).strip(), str(n.get("zh")).strip()))
+        nz = _tr_bi_fmt(d.get("zh"), body_text, smap, ctx_cache[bkey], auto_names, bilingual)
+        d["zh"] = nz
+        if isinstance(d.get("pairs"), list):
+            for pr in d["pairs"]:
+                if isinstance(pr, dict) and pr.get("zh"):
+                    pr["zh"] = _tr_bi_fmt(pr.get("zh"), body_text, smap, ctx_cache[bkey], auto_names, bilingual)
+        d["tk"] = _tr_bi_tk_for_file(f, body_text, cfg_base, d)
+        try:
+            f.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
+            updated_keys.add(bkey)
+        except Exception:
+            continue
+    return len(updated_keys)
+
+
+@app.get("/api/translate/bilingual")
+def api_tr_bilingual_get():
+    s = load_settings()
+    fid = str(request.args.get("file") or "")
+    return jsonify({"ok": True,
+                    "bilingual": bool(s.get("translate_bilingual", True)),
+                    "translated": _tr_bi_translated_count(fid)})
+
+
+@app.post("/api/translate/bilingual")
+def api_tr_bilingual_post():
+    body = request.get_json(force=True, silent=True) or {}
+    if "bilingual" not in body:
+        return jsonify({"error": "缺 bilingual"}), 400
+    want = bool(body.get("bilingual"))
+    fid = str(body.get("file") or "").strip()
+    apply_file = bool(body.get("apply_file"))
+    with TR_BI_LOCK:
+        s = load_settings()
+        changed = bool(s.get("translate_bilingual", True)) != want
+        old_bi = bool(s.get("translate_bilingual", True))
+        if changed:
+            s["translate_bilingual"] = want
+            save_settings(s)
+        _tr_bi_retag_all_tk(want, old_bi)
+        updated = 0
+        if apply_file:
+            if not fid:
+                return jsonify({"error": "未选择当前文档，只改了全局设置"}), 400
+            if not load_result(fid):
+                return jsonify({"error": "该文档尚无解析结果"}), 404
+            updated = _tr_bi_apply_file(fid, want)
+    return jsonify({"ok": True, "bilingual": want, "changed": changed, "updated": updated,
+                    "translated": _tr_bi_translated_count(fid), "settings": s})
+
+
 # ---------------------------------------------------------------- 全文翻译（对照阅读）
 _TR_RES_MEMO = {}
 

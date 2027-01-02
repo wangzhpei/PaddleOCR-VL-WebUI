@@ -18,7 +18,7 @@ Drop in a PDF and this tool recognizes the text, translates it, and puts everyth
 
 ## Install and open in 3 steps (Windows 10 / 11, 64-bit)
 
-1. Go to [Releases](https://github.com/wangzhpei/PaddleOCR-VL-WebUI/releases/latest) and download `PaddleOCR-VL-WebUI-Windows-v2.1.44.zip`.
+1. Go to [Releases](https://github.com/wangzhpei/PaddleOCR-VL-WebUI/releases/latest) and download `PaddleOCR-VL-WebUI-Windows-v2.1.45.zip`.
 2. **Extract the whole zip into a regular folder first** (for example `D:\Tools\PaddleOCR`—don't double-click files inside the zip window).
 3. Double-click **`一键启动.bat`** (One-click Start):
    - **First run**: it automatically detects your GPU and network and installs all dependencies and recognition models (about 10–40 minutes). **You do not need to install Python or run as Administrator.** Just keep the window open; the browser opens by itself when it finishes.
@@ -50,9 +50,10 @@ The top bar has buttons for Help, Multi-keyword search, Review center, Image gal
 
 ## Little touches that save you time
 
-- **"Locate" finds the exact block, not just the page**: even on a dense page it scrolls to the paragraph and outlines it in blue for 10 seconds.
+- **"Locate" finds the exact block, not just the page**: even on a dense page it scrolls to the paragraph and outlines it in blue for 10 seconds (opening another window clears it immediately, so it never sits on top of a dialog).
 - **Clicking in Full translation never jumps your place**: starring or verifying translation stays right where you are reading.
 - **Each block is translated only once**: manual translation, full-document translation, and auto-translate-before-export all share the same cached translation—no double-charging on online quotas.
+- **Original term names in parentheses**: the toggle sits at the top of **Proofreading tools → Glossary**. Switching it on or off asks whether to update already-translated blocks in the current document—updating only edits the parentheses without re-translating (no credits used), and choosing to keep old translations leaves them untouched.
 - **View several books at once**: both the Starred list and Multi-keyword search let you pick a folder in the scope dropdown.
 - **Easy upgrades later**: when a new version comes out, double-click `update.bat`. Only program files are replaced—your imported files, results, stars, glossaries, and settings are kept.
 
